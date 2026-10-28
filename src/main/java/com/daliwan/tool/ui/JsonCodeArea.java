@@ -64,7 +64,7 @@ public class JsonCodeArea extends StackPane {
                     + "|(?<LITERAL>\\btrue\\b|\\bfalse\\b|\\bnull\\b)"
                     + "|(?<PUNCT>[{}\\[\\],:])");
 
-    private final CodeArea codeArea = new CodeArea();
+    private final CodeArea codeArea = new SafeCodeArea();
 
     private final PauseTransition viewportDelay = new PauseTransition(VIEWPORT_DELAY);
 

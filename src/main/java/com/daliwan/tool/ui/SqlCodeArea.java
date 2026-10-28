@@ -24,7 +24,7 @@ public class SqlCodeArea extends StackPane {
     /** 超过该长度不再着色：全量扫描上百万字符会让粘贴后卡一下。 */
     private static final int HIGHLIGHT_LIMIT = 300_000;
 
-    private final CodeArea codeArea = new CodeArea();
+    private final CodeArea codeArea = new SafeCodeArea();
 
     public SqlCodeArea(String placeholder) {
         getStyleClass().add("code-container");
