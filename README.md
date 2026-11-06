@@ -70,7 +70,7 @@ java -jar target/daliwan_tool.jar
 | 开关 | 出现在哪些文件上 | 右键里长什么样 | 结果 |
 | --- | --- | --- | --- |
 | Office 转 PDF | `.doc` `.docx` `.rtf` `.odt` `.xls` `.xlsx` `.xlsm` `.xlsb` `.csv` `.ods` `.ppt` `.pptx` `.pptm` `.pps` `.ppsx` `.odp` | 「大力丸 · 转 PDF」（平铺一项） | 源文件旁生成同名 PDF |
-| PDF 转 Office | `.pdf` | 「大力丸 ▸」展开出 4 项 | 转 Word / 转 Excel / 转 PPT / 提取文本 |
+| PDF 转 Office / 图片 | `.pdf` | 「大力丸 ▸」展开出 5 项 | 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片（一页一张 PNG：单页放同目录，多页收进同名文件夹） |
 
 结果都写在源文件所在目录，同名自动加序号，绝不覆盖。程序目录搬家后启动时会按当前路径重写注册表。
 

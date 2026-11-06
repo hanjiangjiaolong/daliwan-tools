@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * 主界面：左侧分组导航 + 右侧「标题栏 + 内容区」。
@@ -185,15 +186,25 @@ public class MainView extends BorderPane {
             return;
         }
         restoreGroup(settings.shellPdfMenu(), List.of(ContextMenuIntegration.TO_PDF),
-                settings.shellPdfCommand(), ContextMenuIntegration.TO_PDF,
+                settings.shellPdfCommand(), settings.shellPdfVerbs(),
+                ContextMenuIntegration.TO_PDF,
                 command -> {
                     settings.setShellPdfCommand(command);
                     saveQuietly();
+                },
+                verbs -> {
+                    settings.setShellPdfVerbs(verbs);
+                    saveQuietly();
                 });
-        restoreGroup(settings.shellOfficeMenu(), ContextMenuIntegration.PDF_TO_OFFICE,
-                settings.shellOfficeCommand(), ContextMenuIntegration.PDF_TO_OFFICE.get(0),
+        restoreGroup(settings.shellOfficeMenu(), ContextMenuIntegration.PDF_ACTIONS,
+                settings.shellOfficeCommand(), settings.shellOfficeVerbs(),
+                ContextMenuIntegration.PDF_ACTIONS.get(0),
                 command -> {
                     settings.setShellOfficeCommand(command);
+                    saveQuietly();
+                },
+                verbs -> {
+                    settings.setShellOfficeVerbs(verbs);
                     saveQuietly();
                 });
     }
@@ -205,8 +216,9 @@ public class MainView extends BorderPane {
      * 路径变了必然一起变，比对一条就够。
      */
     private void restoreGroup(boolean enabled, List<ContextMenuIntegration.MenuVerb> verbs,
-                              String recorded, ContextMenuIntegration.MenuVerb sample,
-                              Consumer<String> onWritten) {
+                              String recorded, String recordedVerbs,
+                              ContextMenuIntegration.MenuVerb sample,
+                              Consumer<String> onWritten, Consumer<String> onVerbsWritten) {
         if (!enabled) {
             return;
         }
@@ -216,19 +228,31 @@ public class MainView extends BorderPane {
         } catch (IOException e) {
             return;
         }
-        if (expected.equals(recorded)) {
+        // 两件事都要对上才不用重装：程序路径没变，菜单项也没增减。
+        // 只看路径的话，新版本多出一个动作（比如「转图片」）时老用户永远装不上
+        String digest = digestOf(verbs);
+        if (expected.equals(recorded) && digest.equals(recordedVerbs)) {
             return;
         }
         Thread worker = new Thread(() -> {
             try {
                 ContextMenuIntegration.install(verbs);
-                Platform.runLater(() -> onWritten.accept(expected));
+                Platform.runLater(() -> {
+                    onWritten.accept(expected);
+                    onVerbsWritten.accept(digest);
+                });
             } catch (Exception ignored) {
                 // 失败不打扰用户，设置页里再开一次会给出具体原因
             }
         }, "shell-menu-refresh");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /** 菜单项清单的指纹：键名按顺序拼起来，增减一项就不一样。 */
+    private static String digestOf(List<ContextMenuIntegration.MenuVerb> verbs) {
+        return verbs.stream().map(ContextMenuIntegration.MenuVerb::key)
+                .collect(Collectors.joining(","));
     }
 
     // ---------------------------------------------------------------- 侧边栏
@@ -595,8 +619,8 @@ public class MainView extends BorderPane {
         String officeNote = supported
                 ? "同样只写当前用户注册表；.pdf 上可转的格式多，收成一个「"
                         + ContextMenuIntegration.MENU_TITLE + "」子菜单，展开后是「"
-                        + ContextMenuIntegration.submenuSummary(ContextMenuIntegration.PDF_TO_OFFICE)
-                        + "」四项" + win11Hint
+                        + ContextMenuIntegration.submenuSummary(ContextMenuIntegration.PDF_ACTIONS)
+                        + "」五项" + win11Hint
                 : devNote;
 
         List<SettingsPane.Option> options = new ArrayList<>(3);
@@ -647,16 +671,24 @@ public class MainView extends BorderPane {
                             settings.setShellPdfCommand(command);
                             saveQuietly();
                         },
+                        verbs -> {
+                            settings.setShellPdfVerbs(verbs);
+                            saveQuietly();
+                        },
                         value -> {
                             settings.setShellPdfMenu(value);
                             saveQuietly();
                         });
             }
             if (officeChanged) {
-                applyShellMenu(ContextMenuIntegration.PDF_TO_OFFICE,
-                        ContextMenuIntegration.PDF_TO_OFFICE.get(0), officeWanted,
+                applyShellMenu(ContextMenuIntegration.PDF_ACTIONS,
+                        ContextMenuIntegration.PDF_ACTIONS.get(0), officeWanted,
                         command -> {
                             settings.setShellOfficeCommand(command);
+                            saveQuietly();
+                        },
+                        verbs -> {
+                            settings.setShellOfficeVerbs(verbs);
                             saveQuietly();
                         },
                         value -> {
@@ -698,16 +730,24 @@ public class MainView extends BorderPane {
                                ContextMenuIntegration.MenuVerb sample,
                                boolean enable,
                                Consumer<String> onWritten,
+                               Consumer<String> onVerbsWritten,
                                Consumer<Boolean> onRollback) {
         Thread worker = new Thread(() -> {
             try {
                 if (enable) {
                     ContextMenuIntegration.install(verbs);
                     String command = ContextMenuIntegration.currentCommand(sample);
-                    Platform.runLater(() -> onWritten.accept(command));
+                    String digest = digestOf(verbs);
+                    Platform.runLater(() -> {
+                        onWritten.accept(command);
+                        onVerbsWritten.accept(digest);
+                    });
                 } else {
                     ContextMenuIntegration.uninstall(verbs);
-                    Platform.runLater(() -> onWritten.accept(""));
+                    Platform.runLater(() -> {
+                        onWritten.accept("");
+                        onVerbsWritten.accept("");
+                    });
                 }
             } catch (Exception e) {
                 String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();

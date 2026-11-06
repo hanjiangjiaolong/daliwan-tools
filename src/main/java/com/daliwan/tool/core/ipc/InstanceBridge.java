@@ -35,7 +35,7 @@ public final class InstanceBridge implements AutoCloseable {
     /**
      * 一次右键菜单请求：要做什么（命令行开关）+ 对哪些文件做。
      *
-     * <p>光有文件列表不够：右键菜单现在既有「转 PDF」也有「转 Word / Excel / PPT / 文本」，
+     * <p>光有文件列表不够：右键菜单现在既有「转 PDF」也有「转 Word / Excel / PPT / 文本 / 图片」，
      * 转发过去之后必须知道当初点的是哪一项，否则主窗口只能猜。
      */
     public record Request(String flag, List<Path> files) {

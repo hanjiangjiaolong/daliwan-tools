@@ -40,6 +40,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -713,7 +714,9 @@ final class PdfResultDialog {
                 .findFirst()
                 .ifPresent(target -> {
                     try {
-                        Path folder = target.getParent();
+                        // 转图片多页时 target 本身就是新建的文件夹，直接打开它；
+                        // 其余情况打开产物所在的目录
+                        Path folder = Files.isDirectory(target) ? target : target.getParent();
                         if (folder != null) {
                             Desktop.getDesktop().open(folder.toFile());
                         }

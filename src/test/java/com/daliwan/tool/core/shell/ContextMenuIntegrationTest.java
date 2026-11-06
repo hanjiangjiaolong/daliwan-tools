@@ -126,7 +126,7 @@ class ContextMenuIntegrationTest {
     @DisplayName("多动作扩展名收成二级菜单，父键默认值留空")
     void installScriptBuildsCascade() {
         String script = ContextMenuIntegration.installScript(
-                ContextMenuIntegration.PDF_TO_OFFICE, PREFIX, ICON, true);
+                ContextMenuIntegration.PDF_ACTIONS, PREFIX, ICON, true);
 
         assertTrue(script.contains("SystemFileAssociations\\$ext\\shell\\Daliwan"));
         assertTrue(script.contains("'MUIVerb'"), "一级菜单名写在 MUIVerb 上");
@@ -147,7 +147,7 @@ class ContextMenuIntegrationTest {
     @DisplayName("收成二级时先把平铺键清掉，避免右键里出现两套菜单")
     void installScriptCleansFlatKeysWhenCascading() {
         String script = ContextMenuIntegration.installScript(
-                ContextMenuIntegration.PDF_TO_OFFICE, PREFIX, ICON, true);
+                ContextMenuIntegration.PDF_ACTIONS, PREFIX, ICON, true);
 
         assertTrue(script.contains("$old = @('DaliwanToPdf','DaliwanPdfToWord'"),
                 "升级上来的平铺键要在写入二级菜单之前清掉");
@@ -174,7 +174,7 @@ class ContextMenuIntegrationTest {
     @DisplayName("装 PDF 组不会顺手删掉 Office 组的平铺键")
     void installingPdfGroupLeavesOfficeGroupAlone() {
         String script = ContextMenuIntegration.installScript(
-                ContextMenuIntegration.PDF_TO_OFFICE, PREFIX, ICON, true);
+                ContextMenuIntegration.PDF_ACTIONS, PREFIX, ICON, true);
 
         // 两个开关是分开安装的：PDF 组只处理 .pdf，不能遍历到 .xlsx / .docx 上去
         assertFalse(script.contains("'.xlsx'"), "安装 PDF 组时不该出现 Office 扩展名");
@@ -191,22 +191,22 @@ class ContextMenuIntegrationTest {
     }
 
     @Test
-    @DisplayName("PDF 那一组四个菜单项各写各的开关，互不串台")
+    @DisplayName("PDF 那一组五个菜单项各写各的开关，互不串台")
     void pdfVerbsUseTheirOwnFlags() {
         String script = ContextMenuIntegration.installScript(
-                ContextMenuIntegration.PDF_TO_OFFICE, PREFIX, ICON, true);
+                ContextMenuIntegration.PDF_ACTIONS, PREFIX, ICON, true);
 
-        assertEquals(4, ContextMenuIntegration.PDF_TO_OFFICE.size());
-        for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.PDF_TO_OFFICE) {
+        assertEquals(5, ContextMenuIntegration.PDF_ACTIONS.size());
+        for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.PDF_ACTIONS) {
             assertTrue(script.contains(verb.key()), "缺少菜单项：" + verb.menuText());
             assertTrue(script.contains(verb.flag()), "缺少开关：" + verb.flag());
             assertTrue(script.contains(verb.menuText()), "缺少中文菜单名：" + verb.menuText());
             assertTrue(verb.extensions().equals(List.of(".pdf")), "PDF 组只挂在 .pdf 上");
         }
-        long distinctKeys = ContextMenuIntegration.PDF_TO_OFFICE.stream()
+        long distinctKeys = ContextMenuIntegration.PDF_ACTIONS.stream()
                 .map(ContextMenuIntegration.MenuVerb::key).distinct().count();
-        assertEquals(4, distinctKeys);
-        // 四项共用同一级菜单：.pdf 只建一次一级入口（旧键清理里的路径不算）
+        assertEquals(5, distinctKeys);
+        // 五项共用同一级菜单：.pdf 只建一次一级入口（旧键清理里的路径不算）
         assertEquals(1, countOccurrences(script,
                 "$base = \"HKCU:\\Software\\Classes\\SystemFileAssociations\\$ext\\shell\\Daliwan\""));
     }
@@ -215,14 +215,14 @@ class ContextMenuIntegrationTest {
     @DisplayName("二级菜单只写父键 Shell 子键一份，避免子菜单重复")
     void writesOnlyOneCascadeFlavour() {
         String script = ContextMenuIntegration.installScript(
-                ContextMenuIntegration.PDF_TO_OFFICE, PREFIX, ICON, true);
+                ContextMenuIntegration.PDF_ACTIONS, PREFIX, ICON, true);
 
         assertTrue(script.contains("$item = \"$base\\Shell\\DaliwanPdfToWord\""));
         assertFalse(script.contains("HKCU:\\Software\\Classes\\DaliwanMenu\\$ext"),
                 "集中键不再写入：两套并存会让子菜单每项出现两次");
         // 每个动作只建一次键
-        assertEquals(4, countOccurrences(script, "$item = \"$base\\Shell\\"));
-        assertEquals(4, countOccurrences(script, "$run = \"$item\\command\""));
+        assertEquals(5, countOccurrences(script, "$item = \"$base\\Shell\\"));
+        assertEquals(5, countOccurrences(script, "$run = \"$item\\command\""));
     }
 
     @Test
@@ -256,7 +256,7 @@ class ContextMenuIntegrationTest {
     @DisplayName("reg 兜底：多动作写级联父键，默认值为空")
     void regFallbackWritesCascade() {
         String reg = ContextMenuIntegration.regInstall(
-                ContextMenuIntegration.PDF_TO_OFFICE, PREFIX, ICON, true);
+                ContextMenuIntegration.PDF_ACTIONS, PREFIX, ICON, true);
         assertTrue(reg.contains("[HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.pdf"
                 + "\\shell\\Daliwan]"));
         assertTrue(reg.contains("\"MUIVerb\"=\"大力丸\""));
@@ -291,6 +291,8 @@ class ContextMenuIntegrationTest {
         assertEquals("--to-pptx", ContextMenuIntegration.PDF_TO_OFFICE.get(2).flag());
         assertEquals("提取文本", ContextMenuIntegration.PDF_TO_OFFICE.get(3).menuText());
         assertEquals("--to-txt", ContextMenuIntegration.PDF_TO_OFFICE.get(3).flag());
+        assertEquals("转图片", ContextMenuIntegration.PDF_ACTIONS.get(4).menuText());
+        assertEquals("--to-image", ContextMenuIntegration.PDF_ACTIONS.get(4).flag());
         assertEquals("大力丸", ContextMenuIntegration.MENU_TITLE);
     }
 
@@ -300,16 +302,16 @@ class ContextMenuIntegrationTest {
         for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.ALL) {
             assertFalse(verb.menuText().contains("大力丸"), "二级菜单名不该重复一级名字：" + verb.menuText());
         }
-        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本",
+        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片",
                 ContextMenuIntegration.submenuSummary(ContextMenuIntegration.ALL));
     }
 
     @Test
     @DisplayName("同一扩展名上的动作会被聚合到一起")
     void groupsVerbsByExtension() {
-        var grouped = ContextMenuIntegration.groupByExtension(ContextMenuIntegration.PDF_TO_OFFICE);
-        assertEquals(1, grouped.size(), "四个动作共用一个 .pdf 入口");
-        assertEquals(4, grouped.get(".pdf").size());
+        var grouped = ContextMenuIntegration.groupByExtension(ContextMenuIntegration.PDF_ACTIONS);
+        assertEquals(1, grouped.size(), "五个动作共用一个 .pdf 入口");
+        assertEquals(5, grouped.get(".pdf").size());
     }
 
     private static String psTitle() {

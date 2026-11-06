@@ -37,6 +37,8 @@ public final class ToolSettings {
     private static final String SHELL_PDF_COMMAND_KEY = "shell.pdf.menu.command";
     private static final String SHELL_OFFICE_KEY = "shell.office.menu";
     private static final String SHELL_OFFICE_COMMAND_KEY = "shell.office.menu.command";
+    private static final String SHELL_PDF_VERBS_KEY = "shell.pdf.menu.verbs";
+    private static final String SHELL_OFFICE_VERBS_KEY = "shell.office.menu.verbs";
     private static final String WIN11_CLASSIC_KEY = "shell.win11.classic";
 
     /** 主题名：跟随系统 / 深色 / 浅色。 */
@@ -53,10 +55,14 @@ public final class ToolSettings {
     private boolean shellPdfMenu;
     /** 上次写进注册表的命令行；程序目录被挪动后据此判断要不要重写。 */
     private String shellPdfCommand = "";
+    /** 上次写进注册表的菜单项清单：新版本多了动作时据此补装。 */
+    private String shellPdfVerbs = "";
     /** 是否已在 PDF 文件上注册「转 Word / Excel / PPT / 提取文本」。 */
     private boolean shellOfficeMenu;
     /** PDF 那一组菜单上次写入的命令行，同样用于路径变化检测。 */
     private String shellOfficeCommand = "";
+    /** PDF 那一组上次写入的菜单项清单，多一项（比如新增「转图片」）就要补装。 */
+    private String shellOfficeVerbs = "";
     /** 是否把 Win11 的右键菜单换回经典样式，让第三方菜单项直接显示。 */
     private boolean win11ClassicMenu;
 
@@ -113,6 +119,8 @@ public final class ToolSettings {
         settings.shellOfficeMenu = "true".equalsIgnoreCase(
                 properties.getProperty(SHELL_OFFICE_KEY, "false").trim());
         settings.shellOfficeCommand = properties.getProperty(SHELL_OFFICE_COMMAND_KEY, "").trim();
+        settings.shellPdfVerbs = properties.getProperty(SHELL_PDF_VERBS_KEY, "").trim();
+        settings.shellOfficeVerbs = properties.getProperty(SHELL_OFFICE_VERBS_KEY, "").trim();
         settings.win11ClassicMenu = "true".equalsIgnoreCase(
                 properties.getProperty(WIN11_CLASSIC_KEY, "false").trim());
         return settings;
@@ -174,7 +182,7 @@ public final class ToolSettings {
         this.shellPdfCommand = command == null ? "" : command;
     }
 
-    /** 是否已在 PDF 文件的右键菜单里注册「转 Word / Excel / PPT / 提取文本」。 */
+    /** 是否已在 PDF 文件的右键菜单里注册 PDF 的那几项动作。 */
     public boolean shellOfficeMenu() {
         return shellOfficeMenu;
     }
@@ -191,6 +199,24 @@ public final class ToolSettings {
 
     public void setShellOfficeCommand(String command) {
         this.shellOfficeCommand = command == null ? "" : command;
+    }
+
+    /** PDF 那组菜单最后一次写入的菜单项清单（逗号分隔的键名）。 */
+    public String shellPdfVerbs() {
+        return shellPdfVerbs;
+    }
+
+    public void setShellPdfVerbs(String verbs) {
+        this.shellPdfVerbs = verbs == null ? "" : verbs;
+    }
+
+    /** PDF 那一组菜单最后一次写入的菜单项清单（逗号分隔的键名）。 */
+    public String shellOfficeVerbs() {
+        return shellOfficeVerbs;
+    }
+
+    public void setShellOfficeVerbs(String verbs) {
+        this.shellOfficeVerbs = verbs == null ? "" : verbs;
     }
 
     /** 是否已把 Win11 的新版右键菜单换回经典样式。 */
@@ -225,6 +251,8 @@ public final class ToolSettings {
         properties.setProperty(SHELL_PDF_COMMAND_KEY, shellPdfCommand);
         properties.setProperty(SHELL_OFFICE_KEY, Boolean.toString(shellOfficeMenu));
         properties.setProperty(SHELL_OFFICE_COMMAND_KEY, shellOfficeCommand);
+        properties.setProperty(SHELL_PDF_VERBS_KEY, shellPdfVerbs);
+        properties.setProperty(SHELL_OFFICE_VERBS_KEY, shellOfficeVerbs);
         properties.setProperty(WIN11_CLASSIC_KEY, Boolean.toString(win11ClassicMenu));
         try (Writer writer = new OutputStreamWriter(
                 Files.newOutputStream(file), StandardCharsets.UTF_8)) {

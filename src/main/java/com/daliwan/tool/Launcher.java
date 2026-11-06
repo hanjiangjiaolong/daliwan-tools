@@ -2,6 +2,7 @@ package com.daliwan.tool;
 
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
+import com.daliwan.tool.core.cli.PdfImageCommand;
 import com.daliwan.tool.core.cli.UpdateCommand;
 
 /**
@@ -11,7 +12,8 @@ import com.daliwan.tool.core.cli.UpdateCommand;
  * JVM 启动会报 “JavaFX runtime components are missing”。用一个普通类转一道，
  * 即可通过 {@code java -cp ... Launcher} 正常启动。
  *
- * <p>这里也是「跑完就退出」的命令行入口：带转换开关（{@code --to-pdf}、{@code --to-docx} …）
+ * <p>这里也是「跑完就退出」的命令行入口：带转换开关（{@code --to-pdf}、{@code --to-docx}、
+ * {@code --to-image} …）
  * 时只做一次转换，带 {@code --update-block on|off|status} 时只动一次更新开关，
  * 两者都不拉起 JavaFX。
  */
@@ -27,6 +29,10 @@ public final class Launcher {
         }
         if (OfficeCommand.matches(args)) {
             OfficeCommand.run(args);
+            return;
+        }
+        if (PdfImageCommand.matches(args)) {
+            PdfImageCommand.run(args);
             return;
         }
         if (UpdateCommand.matches(args)) {

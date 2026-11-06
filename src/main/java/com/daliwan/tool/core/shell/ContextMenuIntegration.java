@@ -1,5 +1,6 @@
 package com.daliwan.tool.core.shell;
 
+import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.doc.PdfToOfficeConverter;
 import com.daliwan.tool.core.doc.StirlingEngine;
 
@@ -25,7 +26,7 @@ import java.util.concurrent.TimeUnit;
  * 关掉开关时按同一个键整棵删除，不留残余。
  *
  * <p>菜单是**两级**的：不管什么文件类型，右键里只出现一个「{@value #MENU_TITLE}」入口，
- * 展开后才是具体动作——PDF 上四项（转 Word / 转 Excel / 转 PPT / 提取文本），
+ * 展开后才是具体动作——PDF 上五项（转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片），
  * Office 文件上一项（转 PDF）。一个类型能转的格式越多，越不该把它们平铺在右键上。
  *
  * <p>级联菜单走 {@code SubCommands} 这一种写法：父键的 {@code SubCommands} 置空串，
@@ -69,13 +70,31 @@ public final class ContextMenuIntegration {
             new MenuVerb("DaliwanPdfToText", "提取文本",
                     PdfToOfficeConverter.Target.TEXT.flag(), List.of(".pdf")));
 
+    /** PDF → 图片：一页一张 PNG，多页时收进同目录的文件夹。 */
+    public static final MenuVerb PDF_TO_IMAGE = new MenuVerb("DaliwanPdfToImage", "转图片",
+            PdfToImageConverter.FLAG, List.of(".pdf"));
+
+    /**
+     * PDF 上挂着的全部动作，顺序即右键子菜单里的显示顺序。
+     *
+     * <p>与 {@link #PDF_TO_OFFICE} 是包含关系：后者只列转文档的那几项，
+     * 两个开关共用同一个「PDF」入口，装菜单时要用这份全的。
+     */
+    public static final List<MenuVerb> PDF_ACTIONS;
+
+    static {
+        List<MenuVerb> pdf = new ArrayList<>(PDF_TO_OFFICE);
+        pdf.add(PDF_TO_IMAGE);
+        PDF_ACTIONS = List.copyOf(pdf);
+    }
+
     /** 全部菜单项：一个开关全开时用得到。 */
     public static final List<MenuVerb> ALL;
 
     static {
         List<MenuVerb> all = new ArrayList<>();
         all.add(TO_PDF);
-        all.addAll(PDF_TO_OFFICE);
+        all.addAll(PDF_ACTIONS);
         ALL = List.copyOf(all);
     }
 

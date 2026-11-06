@@ -2,6 +2,8 @@ package com.daliwan.tool;
 
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
+import com.daliwan.tool.core.cli.PdfImageCommand;
+import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.ipc.InstanceBridge;
 import com.daliwan.tool.ui.MainView;
 import com.daliwan.tool.ui.ThemeManager;
@@ -90,6 +92,8 @@ public class DaliwanApplication extends Application {
         bridge = InstanceBridge.start(request -> {
             if (PdfCommand.FLAG.equals(request.flag())) {
                 PdfCommand.convertAsync(request.files());
+            } else if (PdfToImageConverter.FLAG.equals(request.flag())) {
+                PdfImageCommand.convertAsync(request.files());
             } else {
                 OfficeCommand.convertAsync(request);
             }
