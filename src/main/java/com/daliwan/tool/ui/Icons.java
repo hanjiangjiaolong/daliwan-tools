@@ -56,9 +56,6 @@ public final class Icons {
                     + " M5.7 5.7 H6.1 M9.9 5.7 H10.3 M5.7 8 H6.1 M7.8 8 H8.2 M9.9 8 H10.3"
                     + " M5.7 10.3 H6.1 M7.8 10.3 H8.2 M9.9 10.3 H10.3"),
 
-            // Office 转 PDF：文档加箭头
-            Map.entry("office2pdf", "M4 2 H9.3 L12 4.7 V14 H4 Z M9.3 2 V4.7 H12"
-                    + " M8 7.3 V11.3 M6 9.3 L8 11.3 L10 9.3"),
             // PDF 拆分合并：文档堆叠
             Map.entry("pdf-tools", "M4.7 2 H10.7 V11.3 H4.7 Z M3.3 4.7 V14 H9.3"),
             // 图片转 PDF：图片
