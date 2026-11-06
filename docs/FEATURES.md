@@ -298,9 +298,10 @@
 | SQL 美化 | sql-formatter 2.0.5（Java 移植版，5 种方言） |
 | OCR | RapidOCR 0.0.7 + PP-OCRv4 ONNX 模型（本地推理） |
 | Office | Stirling Office Convert 0.2.2 两个模块 + PDFBox 3.0.8 + POI 5.5.1（MIT / Apache-2.0，内嵌，无需 Office / LibreOffice；需 Java 25）：`stirling-office-convert-topdf` 负责 Office → PDF，`stirling-office-convert`（core）负责 PDF → Office |
+| EMF 图元 | commons-math3 3.6.1——POI 的 EMF 渲染（HemfPicture）要用它做坐标变换；POI 把它标成可选依赖，必须显式声明，否则文档里嵌了 EMF 图（Visio / 公式编辑器导出的图）转换会整份失败 |
 | 打包 | maven-shade（可执行 fat jar）→ jlink（精简运行时）→ jpackage（app-image）→ zip |
 | 协议 | **Apache-2.0**（`LICENSE` 全文 + `NOTICE` 第三方归属 + pom `<licenses>`）；仓库内无商业授权组件 |
-| 体积 | fat jar 61 MB ｜ 绿色版 zip 96.6 MB ｜ 解压后 113 MB（运行时 51 MB + 应用 62 MB）<br>大头：OCR 模型与动态库二十 MB、POI + fesod 十二 MB、Java 25 运行时（GraalVM jlink，已删掉用不上的 JVMCI 编译器）<br>已做的精简：jlink 只打包 jdeps 实际需要的模块、排除 ehcache / commons-math3 / jai-imageio、剔除 PP-OCRv3 模型；再往下只能动 OCR（改成首次使用时下载，主包可到 79 MB，但第一次用要联网） |
+| 体积 | fat jar 63 MB ｜ 绿色版 zip 94.1 MB ｜ 解压后 ~116 MB（运行时 51 MB + 应用 65 MB）<br>大头：OCR 模型与动态库二十 MB、POI + fesod 十二 MB、Java 25 运行时（GraalVM jlink，已删掉用不上的 JVMCI 编译器）<br>已做的精简：jlink 只打包 jdeps 实际需要的模块、排除 ehcache / jai-imageio、剔除 PP-OCRv3 模型（commons-math3 曾被排除，2026-11 发现 EMF 图需要它，已加回）；再往下只能动 OCR（改成首次使用时下载，主包可到 79 MB，但第一次用要联网） |
 | 质量 | 363 个单元测试，`core` 层不引用 JavaFX，界面切换集中在应用入口；会改系统的代码（更新开关）只测脚本与解析，不在测试里真跑 |
 
 ---

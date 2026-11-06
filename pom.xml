@@ -108,16 +108,19 @@
             <groupId>com.stirling</groupId>
             <artifactId>stirling-office-convert-topdf</artifactId>
             <version>${stirling.version}</version>
-            <exclusions>
-                <!--
-                    commons-math3 是 POI 的可选依赖（1.8 MB），只有统计回归那类接口用到，
-                    Office → PDF 的读写路径实测不碰它，排除后转换结果一致。
-                -->
-                <exclusion>
-                    <groupId>org.apache.commons</groupId>
-                    <artifactId>commons-math3</artifactId>
-                </exclusion>
-            </exclusions>
+        </dependency>
+
+        <!--
+            commons-math3：POI 的 EMF 渲染（HemfPicture）要用它的 MatrixUtils 做坐标变换。
+            POI 自己把它标成可选依赖，不显式声明就不在 classpath 上；一旦 docx 里嵌了
+            EMF 图（Visio / 公式编辑器 / 从旧文档粘过来的图），转换会在画图那一步抛
+            ClassNotFoundException: org.apache.commons.math3.linear.MatrixUtils 整份失败。
+            实测样本：新一代国网商城对外接口说明书V1.10.docx（11 张 EMF）。
+        -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-math3</artifactId>
+            <version>3.6.1</version>
         </dependency>
 
         <!--
@@ -129,12 +132,6 @@
             <groupId>com.stirling</groupId>
             <artifactId>stirling-office-convert</artifactId>
             <version>${stirling.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.apache.commons</groupId>
-                    <artifactId>commons-math3</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
 
         <!--
