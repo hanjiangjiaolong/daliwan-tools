@@ -22,6 +22,9 @@ import java.util.Set;
  */
 public final class ImageToPdfConverter {
 
+    /** 右键菜单与命令行用的开关。 */
+    public static final String FLAG = "--image-to-pdf";
+
     /** 可作为输入的图片格式。 */
     private static final Set<String> SUPPORTED = Set.of(
             ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff");
@@ -36,6 +39,16 @@ public final class ImageToPdfConverter {
     /** 支持的格式列表，用于提示文案。 */
     public static String supportedExtensions() {
         return String.join(" / ", SUPPORTED.stream().sorted().toList());
+    }
+
+    /**
+     * 支持的扩展名清单（带点，已排序），供右键菜单注册复用。
+     *
+     * <p>与 {@link #isSupported} 共用同一个集合：菜单里挂什么，这里就转得了什么，
+     * 不会出现「右键有菜单、点了说不支持」的错位。
+     */
+    public static List<String> extensions() {
+        return SUPPORTED.stream().sorted().toList();
     }
 
     /**

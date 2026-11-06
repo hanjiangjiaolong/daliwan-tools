@@ -1,5 +1,6 @@
 package com.daliwan.tool.core.shell;
 
+import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.doc.PdfToOfficeConverter;
 import com.daliwan.tool.core.doc.StirlingEngine;
@@ -27,7 +28,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>菜单是**两级**的：不管什么文件类型，右键里只出现一个「{@value #MENU_TITLE}」入口，
  * 展开后才是具体动作——PDF 上五项（转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片），
- * Office 文件上一项（转 PDF）。一个类型能转的格式越多，越不该把它们平铺在右键上。
+ * Office 文件上一项（转 PDF），图片文件上也一项（图片转 PDF）。一个类型能转的格式越多，
+ * 越不该把它们平铺在右键上；只有一个动作的类型则直接平铺成「大力丸 · 转 PDF」。
  *
  * <p>级联菜单走 {@code SubCommands} 这一种写法：父键的 {@code SubCommands} 置空串，
  * 具体动作放在父键自己的 {@code Shell} 子键下——全部落在 HKCU 内，不需要管理员权限，
@@ -58,6 +60,18 @@ public final class ContextMenuIntegration {
     /** Office → PDF：挂在 Word / Excel / PPT 等文件上。 */
     public static final MenuVerb TO_PDF = new MenuVerb("DaliwanToPdf", "转 PDF",
             "--to-pdf", List.copyOf(StirlingEngine.extensions()));
+
+    /** 图片 → PDF：一张图片一页，多选时合成一份。 */
+    public static final MenuVerb IMAGE_TO_PDF = new MenuVerb("DaliwanImageToPdf", "图片转 PDF",
+            ImageToPdfConverter.FLAG, ImageToPdfConverter.extensions());
+
+    /**
+     * 「转 PDF」那一组：Office 文件一个平铺项、图片一个平铺项。
+     *
+     * <p>两类文件的扩展名不重叠，各占各的键，互不干扰；共用一个开关是因为
+     * 对用户来说都是「在这类文件上点右键，直接得到一份 PDF」。
+     */
+    public static final List<MenuVerb> TO_PDF_ACTIONS = List.of(TO_PDF, IMAGE_TO_PDF);
 
     /** PDF → Office：都挂在 .pdf 上，一个目标一项，用户要什么点什么。 */
     public static final List<MenuVerb> PDF_TO_OFFICE = List.of(
@@ -95,6 +109,9 @@ public final class ContextMenuIntegration {
         List<MenuVerb> all = new ArrayList<>();
         all.add(TO_PDF);
         all.addAll(PDF_ACTIONS);
+        // 新动作追加在末尾：ALL 的顺序会原样出现在清理脚本里，
+        // 插在中间会让已有的测试与排查用的脚本对照全部错位
+        all.add(IMAGE_TO_PDF);
         ALL = List.copyOf(all);
     }
 

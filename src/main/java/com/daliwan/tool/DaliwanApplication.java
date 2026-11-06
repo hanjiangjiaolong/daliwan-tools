@@ -1,8 +1,10 @@
 package com.daliwan.tool;
 
+import com.daliwan.tool.core.cli.ImagePdfCommand;
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
 import com.daliwan.tool.core.cli.PdfImageCommand;
+import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.ipc.InstanceBridge;
 import com.daliwan.tool.ui.MainView;
@@ -94,6 +96,8 @@ public class DaliwanApplication extends Application {
                 PdfCommand.convertAsync(request.files());
             } else if (PdfToImageConverter.FLAG.equals(request.flag())) {
                 PdfImageCommand.convertAsync(request.files());
+            } else if (ImageToPdfConverter.FLAG.equals(request.flag())) {
+                ImagePdfCommand.convertAsync(request.files());
             } else {
                 OfficeCommand.convertAsync(request);
             }

@@ -226,6 +226,28 @@ class ContextMenuIntegrationTest {
     }
 
     @Test
+    @DisplayName("图片上是平铺的「大力丸 · 图片转 PDF」，走自己的开关")
+    void imageToPdfIsFlat() {
+        String script = ContextMenuIntegration.installScript(
+                ContextMenuIntegration.TO_PDF_ACTIONS, PREFIX, ICON, true);
+
+        assertTrue(script.contains("SystemFileAssociations\\$ext\\shell\\DaliwanImageToPdf"),
+                "图片平铺在 shell 下，与 Office 的 DaliwanToPdf 各占一个键");
+        assertTrue(script.contains(PREFIX + " --image-to-pdf \"%1\""));
+        assertTrue(script.contains("'大力丸 · 图片转 PDF'"));
+        for (String extension : List.of(".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")) {
+            assertTrue(ContextMenuIntegration.IMAGE_TO_PDF.extensions().contains(extension),
+                    "缺少图片后缀：" + extension);
+        }
+        assertTrue(java.util.Collections.disjoint(ContextMenuIntegration.TO_PDF.extensions(),
+                ContextMenuIntegration.IMAGE_TO_PDF.extensions()),
+                "Office 与图片的后缀不能重叠，否则同一扩展名会被两条命令抢");
+        assertFalse(ContextMenuIntegration.usesCascade(".png", ContextMenuIntegration.TO_PDF_ACTIONS),
+                "图片只有一个动作，平铺即可");
+        assertFalse(ContextMenuIntegration.usesCascade(".docx", ContextMenuIntegration.TO_PDF_ACTIONS));
+    }
+
+    @Test
     @DisplayName("卸载脚本删掉一级菜单、集中键、平铺键与旧键")
     void uninstallScriptRemovesOwnKeys() {
         String script = ContextMenuIntegration.uninstallScript(ContextMenuIntegration.ALL);
@@ -302,7 +324,7 @@ class ContextMenuIntegrationTest {
         for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.ALL) {
             assertFalse(verb.menuText().contains("大力丸"), "二级菜单名不该重复一级名字：" + verb.menuText());
         }
-        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片",
+        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 图片转 PDF",
                 ContextMenuIntegration.submenuSummary(ContextMenuIntegration.ALL));
     }
 

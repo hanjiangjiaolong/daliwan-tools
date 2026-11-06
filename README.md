@@ -56,7 +56,7 @@ java -jar target/daliwan_tool.jar
 | 文档 | Office 转 PDF | Word / Excel / PPT 批量转，可挂右键 |
 | 文档 | PDF 转 Office | 转成 Word / Excel / PPT / 文本 |
 | 文档 | PDF 拆分合并 | 按页码范围拆分（`1-3,5,7-9`）或多份合并 |
-| 文档 | 图片转 PDF | 多图合成一份 PDF，每图一页 |
+| 文档 | 图片转 PDF | 多图合成一份 PDF，每图一页，可挂右键 |
 | 系统 | Windows 更新 | 阻止 / 恢复 Windows 自动更新 |
 
 完整的逐项清单、技术选型、已知限制与后续建议见 [docs/FEATURES.md](docs/FEATURES.md)。
@@ -69,7 +69,7 @@ java -jar target/daliwan_tool.jar
 
 | 开关 | 出现在哪些文件上 | 右键里长什么样 | 结果 |
 | --- | --- | --- | --- |
-| Office 转 PDF | `.doc` `.docx` `.rtf` `.odt` `.xls` `.xlsx` `.xlsm` `.xlsb` `.csv` `.ods` `.ppt` `.pptx` `.pptm` `.pps` `.ppsx` `.odp` | 「大力丸 · 转 PDF」（平铺一项） | 源文件旁生成同名 PDF |
+| 转 PDF | 16 种 Office 后缀 + `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | Office 上是「大力丸 · 转 PDF」、图片上是「大力丸 · 图片转 PDF」（各平铺一项） | 源文件旁生成同名 PDF；图片多选时合成一份 `图片合集.pdf`，按选择顺序一页一张 |
 | PDF 转 Office / 图片 | `.pdf` | 「大力丸 ▸」展开出 5 项 | 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片（一页一张 PNG：单页放同目录，多页收进同名文件夹） |
 
 结果都写在源文件所在目录，同名自动加序号，绝不覆盖。程序目录搬家后启动时会按当前路径重写注册表。

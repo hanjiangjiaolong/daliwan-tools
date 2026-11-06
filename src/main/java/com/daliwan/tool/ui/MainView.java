@@ -185,7 +185,7 @@ public class MainView extends BorderPane {
         if (!AppLauncher.isWindows()) {
             return;
         }
-        restoreGroup(settings.shellPdfMenu(), List.of(ContextMenuIntegration.TO_PDF),
+        restoreGroup(settings.shellPdfMenu(), ContextMenuIntegration.TO_PDF_ACTIONS,
                 settings.shellPdfCommand(), settings.shellPdfVerbs(),
                 ContextMenuIntegration.TO_PDF,
                 command -> {
@@ -611,10 +611,12 @@ public class MainView extends BorderPane {
         // 只有一个动作就平铺，动作多才收成二级菜单——能少点一下就少点一下
         String pdfNote = supported
                 ? "写入当前用户注册表（HKCU），不需要管理员权限；覆盖 "
-                        + ContextMenuIntegration.extensionSummary(List.of(ContextMenuIntegration.TO_PDF))
-                        + "，右键里直接是「"
+                        + ContextMenuIntegration.extensionSummary(ContextMenuIntegration.TO_PDF_ACTIONS)
+                        + "，Office 文件与图片上各是「"
                         + ContextMenuIntegration.flatMenuText(ContextMenuIntegration.TO_PDF)
-                        + "」（就一个动作，不再套子菜单）" + win11Hint
+                        + "」与「"
+                        + ContextMenuIntegration.flatMenuText(ContextMenuIntegration.IMAGE_TO_PDF)
+                        + "」（都只有一个动作，不再套子菜单）" + win11Hint
                 : devNote;
         String officeNote = supported
                 ? "同样只写当前用户注册表；.pdf 上可转的格式多，收成一个「"
@@ -623,10 +625,10 @@ public class MainView extends BorderPane {
                         + "」五项" + win11Hint
                 : devNote;
 
-        List<SettingsPane.Option> options = new ArrayList<>(3);
+        List<SettingsPane.Option> options = new ArrayList<>(4);
         options.add(new SettingsPane.Option(SHELL_PDF_OPTION, "系统集成",
-                "右键菜单：Office 转 PDF",
-                "在 Word / Excel / PPT 文件上点右键，直接生成 PDF",
+                "右键菜单：转 PDF",
+                "在 Word / Excel / PPT、图片上点右键，直接生成 PDF",
                 settings.shellPdfMenu(), supported, pdfNote));
         options.add(new SettingsPane.Option(SHELL_OFFICE_OPTION, "系统集成",
                 "右键菜单：PDF 转 Office",
@@ -665,7 +667,7 @@ public class MainView extends BorderPane {
             saveQuietly();
             rebuildNav();
             if (pdfChanged) {
-                applyShellMenu(List.of(ContextMenuIntegration.TO_PDF),
+                applyShellMenu(ContextMenuIntegration.TO_PDF_ACTIONS,
                         ContextMenuIntegration.TO_PDF, pdfWanted,
                         command -> {
                             settings.setShellPdfCommand(command);
