@@ -1,5 +1,7 @@
 package com.daliwan.tool;
 
+import com.daliwan.tool.core.AvifConverter;
+import com.daliwan.tool.core.cli.AvifCommand;
 import com.daliwan.tool.core.cli.ImagePdfCommand;
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
@@ -98,6 +100,8 @@ public class DaliwanApplication extends Application {
                 PdfImageCommand.convertAsync(request.files());
             } else if (ImageToPdfConverter.FLAG.equals(request.flag())) {
                 ImagePdfCommand.convertAsync(request.files());
+            } else if (AvifConverter.Target.fromFlag(request.flag()) != null) {
+                AvifCommand.convertAsync(request);
             } else {
                 OfficeCommand.convertAsync(request);
             }

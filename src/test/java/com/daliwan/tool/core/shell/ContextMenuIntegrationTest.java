@@ -324,7 +324,7 @@ class ContextMenuIntegrationTest {
         for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.ALL) {
             assertFalse(verb.menuText().contains("大力丸"), "二级菜单名不该重复一级名字：" + verb.menuText());
         }
-        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 图片转 PDF",
+        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 图片转 PDF / 转 JPG / 转 PNG",
                 ContextMenuIntegration.submenuSummary(ContextMenuIntegration.ALL));
     }
 

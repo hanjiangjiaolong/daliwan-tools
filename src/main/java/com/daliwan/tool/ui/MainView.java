@@ -90,6 +90,9 @@ public class MainView extends BorderPane {
     /** 设置页里「PDF 转 Office 右键菜单」开关的标识。 */
     private static final String SHELL_OFFICE_OPTION = "shell.office";
 
+    /** 设置页里「AVIF 转图片右键菜单」开关的标识。 */
+    private static final String SHELL_AVIF_OPTION = "shell.avif";
+
     /** 设置页里「Win11 经典右键菜单」开关的标识。 */
     private static final String WIN11_MENU_OPTION = "win11.classic";
 
@@ -203,6 +206,17 @@ public class MainView extends BorderPane {
                 },
                 verbs -> {
                     settings.setShellOfficeVerbs(verbs);
+                    saveQuietly();
+                });
+        restoreGroup(settings.shellAvifMenu(), ContextMenuIntegration.AVIF_ACTIONS,
+                settings.shellAvifCommand(), settings.shellAvifVerbs(),
+                ContextMenuIntegration.AVIF_ACTIONS.get(0),
+                command -> {
+                    settings.setShellAvifCommand(command);
+                    saveQuietly();
+                },
+                verbs -> {
+                    settings.setShellAvifVerbs(verbs);
                     saveQuietly();
                 });
     }
@@ -623,7 +637,15 @@ public class MainView extends BorderPane {
                         + "」五项" + win11Hint
                 : devNote;
 
-        List<SettingsPane.Option> options = new ArrayList<>(4);
+        String avifNote = supported
+                ? "同样只写当前用户注册表；.avif 上有两个目标格式，收成一个「"
+                        + ContextMenuIntegration.MENU_TITLE + "」子菜单，展开后是「"
+                        + ContextMenuIntegration.submenuSummary(ContextMenuIntegration.AVIF_ACTIONS)
+                        + "」两项。AVIF 是 AV1 编码，系统与 JDK 都不认，解码靠内置的原生库"
+                        + "（首次转换多花约半秒）" + win11Hint
+                : devNote;
+
+        List<SettingsPane.Option> options = new ArrayList<>(5);
         options.add(new SettingsPane.Option(SHELL_PDF_OPTION, "系统集成",
                 "右键菜单：转 PDF",
                 "在 Word / Excel / PPT、图片上点右键，直接生成 PDF",
@@ -632,6 +654,10 @@ public class MainView extends BorderPane {
                 "右键菜单：PDF 转 Office",
                 "在 PDF 上点右键，转成 Word / Excel / PPT，或把文字提出来",
                 settings.shellOfficeMenu(), supported, officeNote));
+        options.add(new SettingsPane.Option(SHELL_AVIF_OPTION, "系统集成",
+                "右键菜单：AVIF 转图片",
+                "在 .avif 图片上点右键，转成 JPG 或 PNG",
+                settings.shellAvifMenu(), supported, avifNote));
         options.add(new SettingsPane.Option(WIN11_MENU_OPTION, "系统集成",
                 "Win11：换回经典右键菜单",
                 "让本软件的菜单项直接显示在第一层，代价是把整个系统换回 Win10 的长菜单",
@@ -658,6 +684,11 @@ public class MainView extends BorderPane {
                     settingsPane.optionSnapshot().get(SHELL_OFFICE_OPTION));
             boolean officeChanged = officeWanted != settings.shellOfficeMenu();
             settings.setShellOfficeMenu(officeWanted);
+
+            boolean avifWanted = Boolean.TRUE.equals(
+                    settingsPane.optionSnapshot().get(SHELL_AVIF_OPTION));
+            boolean avifChanged = avifWanted != settings.shellAvifMenu();
+            settings.setShellAvifMenu(avifWanted);
 
             boolean win11Wanted = Boolean.TRUE.equals(
                     settingsPane.optionSnapshot().get(WIN11_MENU_OPTION));
@@ -693,6 +724,22 @@ public class MainView extends BorderPane {
                         },
                         value -> {
                             settings.setShellOfficeMenu(value);
+                            saveQuietly();
+                        });
+            }
+            if (avifChanged) {
+                applyShellMenu(ContextMenuIntegration.AVIF_ACTIONS,
+                        ContextMenuIntegration.AVIF_ACTIONS.get(0), avifWanted,
+                        command -> {
+                            settings.setShellAvifCommand(command);
+                            saveQuietly();
+                        },
+                        verbs -> {
+                            settings.setShellAvifVerbs(verbs);
+                            saveQuietly();
+                        },
+                        value -> {
+                            settings.setShellAvifMenu(value);
                             saveQuietly();
                         });
             }

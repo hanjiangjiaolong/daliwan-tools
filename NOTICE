@@ -32,7 +32,7 @@ JSON
     Apache-2.0
 
 界面与语法着色
-  JavaFX 21（org.openjfx）
+  JavaFX 25（org.openjfx）
     GPL-2.0 with Classpath Exception
   RichTextFX（org.fxmisc.richtext:richtextfx）
     BSD-2-Clause
@@ -40,6 +40,12 @@ JSON
 图片与 OCR
   metadata-extractor（com.drewnoakes:metadata-extractor）
     Apache-2.0
+  AVIF ImageIO Native Reader 0.1.0
+  （io.github.nemanjastokuca:avif-imageio-native-reader）
+    GNU Lesser General Public License v3.0（按原样使用，未做修改；全文见
+    licenses/avif-imageio-native-reader-LGPL-3.0.txt）
+    内含 libavif（BSD-2-Clause，licenses/libavif-BSD.txt）与
+    libdav1d（BSD-2-Clause，licenses/libdav1d-BSD.txt）的 Windows x64 动态库
   RapidOCR（io.github.mymonstercat:rapidocr，底层为 RapidAI / PaddleOCR 模型）
     Apache-2.0
 

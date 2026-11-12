@@ -121,6 +121,17 @@ if exist "dist" rmdir /s /q "dist"
     --icon src\windows\assets\icon.ico ^
     --java-options "-Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED -XX:-UseJVMCICompiler"
 if errorlevel 1 goto fail
+REM ---------- 3.1 随包分发许可证 ----------
+REM Apache-2.0 要求附带 LICENSE 与 NOTICE；AVIF 解码库是 LGPL-3.0，还要带上
+REM 它和 libavif / libdav1d 的许可文本，用户才可能「替换成自己编译的版本」。
+copy /y "LICENSE" "dist\daliwan_tool\" >nul
+copy /y "NOTICE" "dist\daliwan_tool\" >nul
+if exist "licenses" xcopy /e /i /y "licenses" "dist\daliwan_tool\licenses" >nul
+if not exist "dist\daliwan_tool\NOTICE" (
+    echo [错误] NOTICE 没有复制进 dist，许可证不完整
+    goto fail
+)
+
 if not exist "dist\daliwan_tool\daliwan_tool.exe" (
     echo [错误] dist\daliwan_tool\daliwan_tool.exe 未生成
     goto fail

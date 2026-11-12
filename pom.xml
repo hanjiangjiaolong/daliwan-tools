@@ -40,6 +40,7 @@
         <pdfbox.version>3.0.8</pdfbox.version>
         <stirling.version>0.2.2</stirling.version>
         <rapidocr.version>0.0.7</rapidocr.version>
+        <avif.version>0.1.0</avif.version>
         <sql.formatter.version>2.0.5</sql.formatter.version>
         <fesod.version>2.0.2-incubating</fesod.version>
         <slf4j.version>2.0.13</slf4j.version>
@@ -201,6 +202,20 @@
             <artifactId>rapidocr-onnx-platform</artifactId>
             <version>${rapidocr.version}</version>
         </dependency>
+
+        <!--
+            AVIF 解码：JDK 的 ImageIO 不认 AVIF（AV1 编码，纯 Java 没有可用解码器），
+            这个库是一层 JNI 包装，内部带 libavif + libdav1d 的原生库，注册成 ImageIO
+            的 reader 后 ImageIO.read() 就能直接读 .avif，跟其它格式一样用。
+            原生库按平台放在 META-INF/native/<arch>/ 下，打 fat jar 时只留 Windows x64
+            那份（本产品只有 Windows 版），其余三个平台的文件下面用 filter 剔除。
+            注意许可证：包装层是 LGPL-3.0（原生库本身是 BSD），详见 NOTICE。
+        -->
+        <dependency>
+            <groupId>io.github.nemanjastokuca</groupId>
+            <artifactId>avif-imageio-native-reader</artifactId>
+            <version>${avif.version}</version>
+        </dependency>
         <!-- RapidOCR 内部用 slf4j 打日志；不引实现时它自动降级为空实现，界面不受影响 -->
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -302,6 +317,21 @@
                                     <artifact>io.github.mymonstercat:rapidocr-onnx-models</artifact>
                                     <excludes>
                                         <exclude>models/ch_PP-OCRv3_*.onnx</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <!--
+                                      avif 解码库带了四个平台的原生库（Win/Linux x64 + arm64、
+                                      macOS arm64），加起来 17 MB；本产品只有 Windows x64 版，
+                                      只留 amd64 的 dll，其余一律不进 fat jar。
+                                      运行时按 META-INF/native/amd64/avif-imageio-jni.dll 找，
+                                      删掉不影响 Windows 上的加载。
+                                    -->
+                                    <artifact>io.github.nemanjastokuca:avif-imageio-native-reader</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/native/arm64/**</exclude>
+                                        <exclude>META-INF/native/amd64/*.so</exclude>
+                                        <exclude>META-INF/native/amd64/*.dylib</exclude>
                                     </excludes>
                                 </filter>
                             </filters>

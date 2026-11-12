@@ -6,7 +6,8 @@ import java.util.Collection;
 public class MenuScript {
     public static void main(String[] args) throws Exception {
         Class<?> type = Class.forName("com.daliwan.tool.core.shell.ContextMenuIntegration");
-        Field field = type.getField("TO_PDF_ACTIONS");
+        String group = args.length > 0 ? args[0] : "TO_PDF_ACTIONS";
+        Field field = type.getField(group);
         Collection<?> verbs = (Collection<?>) field.get(null);
         Method install = type.getDeclaredMethod("installScript", Collection.class,
                 String.class, String.class, boolean.class);

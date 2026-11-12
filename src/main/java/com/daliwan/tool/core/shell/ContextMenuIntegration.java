@@ -1,5 +1,6 @@
 package com.daliwan.tool.core.shell;
 
+import com.daliwan.tool.core.AvifConverter;
 import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.doc.PdfToOfficeConverter;
@@ -28,8 +29,9 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>菜单是**两级**的：不管什么文件类型，右键里只出现一个「{@value #MENU_TITLE}」入口，
  * 展开后才是具体动作——PDF 上五项（转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片），
- * Office 文件上一项（转 PDF），图片文件上也一项（图片转 PDF）。一个类型能转的格式越多，
- * 越不该把它们平铺在右键上；只有一个动作的类型则直接平铺成「大力丸 · 转 PDF」。
+ * AVIF 上两项（转 JPG / 转 PNG），Office 文件上一项（转 PDF），图片文件上也一项
+ * （图片转 PDF）。一个类型能转的格式越多，越不该把它们平铺在右键上；
+ * 只有一个动作的类型则直接平铺成「大力丸 · 转 PDF」。
  *
  * <p>级联菜单走 {@code SubCommands} 这一种写法：父键的 {@code SubCommands} 置空串，
  * 具体动作放在父键自己的 {@code Shell} 子键下——全部落在 HKCU 内，不需要管理员权限，
@@ -64,6 +66,13 @@ public final class ContextMenuIntegration {
     /** 图片 → PDF：一张图片一页，多选时合成一份。 */
     public static final MenuVerb IMAGE_TO_PDF = new MenuVerb("DaliwanImageToPdf", "图片转 PDF",
             ImageToPdfConverter.FLAG, ImageToPdfConverter.extensions());
+
+    /** AVIF → JPG / PNG：两个目标格式各一项，都挂在 .avif 上。 */
+    public static final List<MenuVerb> AVIF_ACTIONS = List.of(
+            new MenuVerb("DaliwanAvifToJpg", "转 JPG",
+                    AvifConverter.Target.JPG.flag(), AvifConverter.extensions()),
+            new MenuVerb("DaliwanAvifToPng", "转 PNG",
+                    AvifConverter.Target.PNG.flag(), AvifConverter.extensions()));
 
     /**
      * 「转 PDF」那一组：Office 文件一个平铺项、图片一个平铺项。
@@ -112,6 +121,7 @@ public final class ContextMenuIntegration {
         // 新动作追加在末尾：ALL 的顺序会原样出现在清理脚本里，
         // 插在中间会让已有的测试与排查用的脚本对照全部错位
         all.add(IMAGE_TO_PDF);
+        all.addAll(AVIF_ACTIONS);
         ALL = List.copyOf(all);
     }
 

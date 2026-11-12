@@ -39,6 +39,9 @@ public final class ToolSettings {
     private static final String SHELL_OFFICE_COMMAND_KEY = "shell.office.menu.command";
     private static final String SHELL_PDF_VERBS_KEY = "shell.pdf.menu.verbs";
     private static final String SHELL_OFFICE_VERBS_KEY = "shell.office.menu.verbs";
+    private static final String SHELL_AVIF_KEY = "shell.avif.menu";
+    private static final String SHELL_AVIF_COMMAND_KEY = "shell.avif.menu.command";
+    private static final String SHELL_AVIF_VERBS_KEY = "shell.avif.menu.verbs";
     private static final String WIN11_CLASSIC_KEY = "shell.win11.classic";
 
     /** 主题名：跟随系统 / 深色 / 浅色。 */
@@ -63,6 +66,12 @@ public final class ToolSettings {
     private String shellOfficeCommand = "";
     /** PDF 那一组上次写入的菜单项清单，多一项（比如新增「转图片」）就要补装。 */
     private String shellOfficeVerbs = "";
+    /** 是否已在 AVIF 图片上注册「转 JPG / 转 PNG」。 */
+    private boolean shellAvifMenu;
+    /** AVIF 那一组菜单上次写入的命令行，同样用于路径变化检测。 */
+    private String shellAvifCommand = "";
+    /** AVIF 那一组上次写入的菜单项清单，增减一项就要补装。 */
+    private String shellAvifVerbs = "";
     /** 是否把 Win11 的右键菜单换回经典样式，让第三方菜单项直接显示。 */
     private boolean win11ClassicMenu;
 
@@ -121,6 +130,10 @@ public final class ToolSettings {
         settings.shellOfficeCommand = properties.getProperty(SHELL_OFFICE_COMMAND_KEY, "").trim();
         settings.shellPdfVerbs = properties.getProperty(SHELL_PDF_VERBS_KEY, "").trim();
         settings.shellOfficeVerbs = properties.getProperty(SHELL_OFFICE_VERBS_KEY, "").trim();
+        settings.shellAvifMenu = "true".equalsIgnoreCase(
+                properties.getProperty(SHELL_AVIF_KEY, "false").trim());
+        settings.shellAvifCommand = properties.getProperty(SHELL_AVIF_COMMAND_KEY, "").trim();
+        settings.shellAvifVerbs = properties.getProperty(SHELL_AVIF_VERBS_KEY, "").trim();
         settings.win11ClassicMenu = "true".equalsIgnoreCase(
                 properties.getProperty(WIN11_CLASSIC_KEY, "false").trim());
         return settings;
@@ -219,6 +232,34 @@ public final class ToolSettings {
         this.shellOfficeVerbs = verbs == null ? "" : verbs;
     }
 
+    /** 是否已在 AVIF 图片的右键菜单里注册「转 JPG / 转 PNG」。 */
+    public boolean shellAvifMenu() {
+        return shellAvifMenu;
+    }
+
+    /** 记录 AVIF 那一组右键菜单开关；真正的注册表写入由界面层负责。 */
+    public void setShellAvifMenu(boolean enabled) {
+        this.shellAvifMenu = enabled;
+    }
+
+    /** AVIF 那组菜单最后一次成功写入的命令行，空串表示没有记录。 */
+    public String shellAvifCommand() {
+        return shellAvifCommand;
+    }
+
+    public void setShellAvifCommand(String command) {
+        this.shellAvifCommand = command == null ? "" : command;
+    }
+
+    /** AVIF 那组菜单最后一次写入的菜单项清单（逗号分隔的键名）。 */
+    public String shellAvifVerbs() {
+        return shellAvifVerbs;
+    }
+
+    public void setShellAvifVerbs(String verbs) {
+        this.shellAvifVerbs = verbs == null ? "" : verbs;
+    }
+
     /** 是否已把 Win11 的新版右键菜单换回经典样式。 */
     public boolean win11ClassicMenu() {
         return win11ClassicMenu;
@@ -253,6 +294,9 @@ public final class ToolSettings {
         properties.setProperty(SHELL_OFFICE_COMMAND_KEY, shellOfficeCommand);
         properties.setProperty(SHELL_PDF_VERBS_KEY, shellPdfVerbs);
         properties.setProperty(SHELL_OFFICE_VERBS_KEY, shellOfficeVerbs);
+        properties.setProperty(SHELL_AVIF_KEY, Boolean.toString(shellAvifMenu));
+        properties.setProperty(SHELL_AVIF_COMMAND_KEY, shellAvifCommand);
+        properties.setProperty(SHELL_AVIF_VERBS_KEY, shellAvifVerbs);
         properties.setProperty(WIN11_CLASSIC_KEY, Boolean.toString(win11ClassicMenu));
         try (Writer writer = new OutputStreamWriter(
                 Files.newOutputStream(file), StandardCharsets.UTF_8)) {
