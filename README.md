@@ -1,6 +1,6 @@
 # 大力丸（DaLiWan）
 
-一个**本地运行**的桌面工具箱：哈希摘要、JSON 处理、MyBatis 日志还原 SQL、编码转换、对称/非对称加密、二维码、文本比对、图片元数据与 OCR、Office ⇄ PDF 互转，以及 Windows 更新开关。不联网、不上传任何内容、不依赖第三方服务。
+一个**本地运行**的桌面工具箱：哈希摘要、JSON 处理、MyBatis 日志还原 SQL、编码转换、对称/非对称加密、二维码、文本比对、图片元数据与 OCR、Office / 图片 / CSV / AVIF / PDF 之间的格式互转（25 种源扩展名），以及 Windows 更新开关。不联网、不上传任何内容、不依赖第三方服务。
 
 **Apache-2.0** 开源 ｜ JavaFX 25 界面 ｜ 构建与运行需 **JDK 25** ｜ 绿色版自带运行时，目标机器不用装 Java
 
@@ -57,7 +57,7 @@ java -jar target/daliwan_tool.jar
 | 文档 | 图片转 PDF | 多图合成一份 PDF，每图一页，可挂右键 |
 | 系统 | Windows 更新 | 阻止 / 恢复 Windows 自动更新 |
 
-完整的逐项清单、技术选型、已知限制与后续建议见 [docs/FEATURES.md](docs/FEATURES.md)。
+完整的逐项清单、技术选型、已知限制与后续建议见 [docs/FEATURES.md](docs/FEATURES.md)；**所有支持的文件级与页面内转换**见下文「支持的格式转换（全表）」。
 
 ---
 
@@ -78,6 +78,49 @@ java -jar target/daliwan_tool.jar
 
 ---
 
+## 支持的格式转换（全表）
+
+上一节按**开关**分组（讲注册表落在哪），这一节按**源 → 产出**列全，照着找一行就行。
+
+文件级转换：**7 类源格式 / 25 种扩展名 / 13 个动作 / 7 种产出**（`PDF` `DOCX` `XLSX` `PPTX` `TXT` `PNG` `JPG`），全部离线完成，不用装 Office。
+
+| 源格式 | → 产出 | 入口 |
+| --- | --- | --- |
+| Word 系 `.doc` `.docx` `.rtf` `.odt` | PDF | 右键「大力丸 · 转 PDF」 |
+| Excel 系 `.xls` `.xlsx` `.xlsm` `.xlsb` `.ods` | PDF | 同上 |
+| PPT 系 `.ppt` `.pptx` `.pptm` `.pps` `.ppsx` `.odp` | PDF | 同上 |
+| 图片 `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | PDF（单张同名；多选合成 `图片合集.pdf`） | 右键「大力丸 · 图片转 PDF」 |
+| `.pdf` | Word `.docx` | 右键「大力丸 ▸ 转 Word」 |
+| `.pdf` | Excel `.xlsx` | 右键「大力丸 ▸ 转 Excel」 |
+| `.pdf` | PPT `.pptx` | 右键「大力丸 ▸ 转 PPT」 |
+| `.pdf` | 纯文本 `.txt` | 右键「大力丸 ▸ 提取文本」 |
+| `.pdf` | PNG（一页一张） | 右键「大力丸 ▸ 转图片」 |
+| `.avif` | JPG（透明铺白底） | 右键「大力丸 ▸ 转 JPG」 |
+| `.avif` | PNG（保留透明） | 右键「大力丸 ▸ 转 PNG」 |
+| `.csv` | Excel `.xlsx`（自动认 UTF-8 / GBK） | 右键「大力丸 ▸ 转 Excel」 |
+| `.csv` | PDF（自绘表格） | 右键「大力丸 ▸ 转 PDF」 |
+
+页面内转换（不落文件，或只存结果）：
+
+| 页面 | 转换 |
+| --- | --- |
+| 时间戳 | 日期时间 ⇄ Unix 时间戳（秒 / 毫秒） |
+| Base64 | 文本 ⇄ Base64；图片 ⇄ Base64 / Data URI（解码后可另存原格式） |
+| URL 编解码 | 原文 ⇄ 百分号编码（RFC 3986 / 表单） |
+| Unicode | 字符 ⇄ `\uXXXX` |
+| JSON 工具 | JSON ⇄ 格式化 / 压缩 / 树视图 / 表格视图；JSON 数组 → `.xlsx` |
+| 二维码 | 文本 / URL → PNG 二维码；二维码图片 → 文本 |
+| 图片信息 | 图片（JPG / PNG / GIF / WebP / BMP / TIFF）→ 去掉元信息的同格式图片（像素不动）；HEIC / ICO / PSD 只读查看 |
+| OCR 识别 | 图片 → 文本 |
+| PDF 拆分合并 | PDF → 按页范围拆成多个；多个 PDF → 合并成一个 |
+| 图片转 PDF | 多张图片 → 一份 PDF（每图一页） |
+
+同一份清单的逐项说明（含编码探测、分页规则、保真度边界）在 [docs/FEATURES.md](docs/FEATURES.md) 第二章。
+
+命令行等价写法见同一章；路径带空格时用双引号包住，例如 `大力丸.exe --csv-to-pdf "D:\报表\9 月.csv"`。
+
+---
+
 ## 常用设置
 
 - **主题**：默认跟随系统深浅色，标题栏可一键切成固定深色或浅色
@@ -92,7 +135,7 @@ java -jar target/daliwan_tool.jar
 ## 测试与文档
 
 ```bash
-mvn test        # 358 个单元测试，core 层不引用 JavaFX，可脱离界面跑
+mvn test        # 448 个单元测试，core 层不引用 JavaFX，可脱离界面跑
 ```
 
 | 文档 | 内容 |

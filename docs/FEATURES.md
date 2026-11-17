@@ -1,6 +1,6 @@
 # 大力丸 · 功能清单
 
-> 版本 v1.1.0 ｜ 整理日期 2026-10-23 ｜ 主代码 91 个 Java 文件 / 约 2.04 万行 ｜ 单元测试 358 个
+> 版本 v1.1.0 ｜ 整理日期 2026-11-17 ｜ 主代码 106 个 Java 文件 / 约 2.36 万行 ｜ 单元测试 448 个
 > 运行方式：Windows 绿色版（解压即用，不写注册表除右键菜单外的东西）｜ 全程离线
 
 ---
@@ -17,7 +17,67 @@
 
 ---
 
-## 二、功能清单（按界面导航顺序）
+## 二、支持的转换（全表）
+
+> 一条原则：**需要反复调参的留在页面上，一次性转换只挂右键**。两处不重复，下表按入口分组。
+> 文件级转换共 **7 类源格式 / 25 种扩展名 / 13 个动作 / 7 种产出格式**，全部离线、不依赖 Office。
+
+### 2.1 资源管理器右键（文件进 → 文件出）
+
+| # | 源格式 | → 产出 | 右键菜单里的位置 | 命令行 |
+| --- | --- | --- | --- | --- |
+| 1 | Word 系 `.doc` `.docx` `.rtf` `.odt` | PDF | 「大力丸 · 转 PDF」（平铺一项） | `--to-pdf` |
+| 2 | Excel 系 `.xls` `.xlsx` `.xlsm` `.xlsb` `.ods` | PDF | 同上 | `--to-pdf` |
+| 3 | PPT 系 `.ppt` `.pptx` `.pptm` `.pps` `.ppsx` `.odp` | PDF | 同上 | `--to-pdf` |
+| 4 | 图片 `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | PDF（单张同名；多选合成 `图片合集.pdf`） | 「大力丸 · 图片转 PDF」 | `--image-to-pdf` |
+| 5 | PDF `.pdf` | Word `.docx` | 「大力丸 ▸」→ 转 Word | `--to-docx` |
+| 6 | PDF | Excel `.xlsx` | 「大力丸 ▸」→ 转 Excel | `--to-xlsx` |
+| 7 | PDF | PPT `.pptx` | 「大力丸 ▸」→ 转 PPT | `--to-pptx` |
+| 8 | PDF | 纯文本 `.txt` | 「大力丸 ▸」→ 提取文本 | `--to-txt` |
+| 9 | PDF | PNG（一页一张） | 「大力丸 ▸」→ 转图片 | `--to-image` |
+| 10 | AVIF `.avif` | JPG `.jpg`（透明铺白底） | 「大力丸 ▸」→ 转 JPG | `--avif-to-jpg` |
+| 11 | AVIF `.avif` | PNG `.png`（保留 alpha） | 「大力丸 ▸」→ 转 PNG | `--avif-to-png` |
+| 12 | CSV `.csv` | Excel `.xlsx`（自动认 UTF-8 / GBK） | 「大力丸 ▸」→ 转 Excel | `--csv-to-xlsx` |
+| 13 | CSV `.csv` | PDF（自绘表格，不走 Excel 兼容渲染） | 「大力丸 ▸」→ 转 PDF | `--csv-to-pdf` |
+
+产出格式共 7 种：`PDF` `DOCX` `XLSX` `PPTX` `TXT` `PNG` `JPG`。
+所有结果写在源文件同目录，**同名自动加序号，绝不覆盖**；多选文件会排队逐个转，转完弹一张结果卡片。
+
+> `.csv` 不在「转 PDF」开关的挂载范围里（归「CSV 转换」那个开关），否则两个开关会互相清对方的注册表键。
+> `.wps`、`.et`、`.dps` 不支持——上游引擎不收，见「已知限制」。
+
+### 2.2 页面内转换（不进文件，或只在页面里预览）
+
+| 页面 | 源 | → 产出 |
+| --- | --- | --- |
+| 时间戳 | 日期时间 | Unix 时间戳（秒 / 毫秒），双向 |
+| Base64 · 文本 | 文本 | Base64（标准 / URL-safe），双向 |
+| Base64 · 图片 | 图片文件 | Base64 / Data URI（带 mime），双向；解码后可另存为原格式 |
+| URL 编解码 | 原文 | 百分号编码（RFC 3986 / 表单），双向 |
+| Unicode | 字符 | `\uXXXX` 转义（仅非 ASCII / 全部），双向 |
+| JSON 工具 | JSON 文本 | 格式化 / 压缩 / 树视图 / 表格视图，`\uXXXX` 还原 |
+| JSON 工具 | JSON 数组 | `.xlsx`（一个数组一张表） |
+| 二维码 | 文本 / URL | PNG 二维码 |
+| 二维码 | 二维码图片（`png` `jpg` `jpeg` `bmp` `gif` `webp`） | 文本 |
+| 图片信息 | `jpg` `jpeg` `jpe` `png` `gif` `webp` `bmp` `tif` `tiff` | 去掉元信息后的同格式图片（分块剪裁，像素不动；只有 BMP / TIFF 才重编码） |
+| 图片信息 | `heic` `heif` `ico` `psd` | 只读查看（EXIF / 尺寸 / 类型），这些格式不做去元信息 |
+| OCR 识别 | 图片 | 文本 |
+| PDF 拆分合并 | 一个 PDF | 按页码范围（`1-3,5,7-9`）拆成多个 PDF |
+| PDF 拆分合并 | 多个 PDF | 合并成一个 PDF |
+| 图片转 PDF | 多张图片 | 一份 PDF（每图一页，与右键同一个引擎） |
+
+### 2.3 明确不做转换的地方
+
+| 场景 | 为什么不做 |
+| --- | --- |
+| 视频 / 音频转码 | 要拖进 FFmpeg（几十 MB 原生库），与「95 MB 绿包」的体积账不合算 |
+| `.wps` / `.et` / `.dps` | 上游 Stirling 引擎不认，自己解析等于重写一套 WPS 格式 |
+| AVIF 动图 / GIF 动图 → 多页 PDF | 只取第一帧，动图转 PDF 没有公认的合理语义 |
+| Office → 图片 | 得先经 PDF 再渲染，多一道失真；需要时先转 PDF 再「转图片」 |
+
+---
+
+## 三、功能清单（按界面导航顺序）
 
 ### 1. JSON 工具
 
@@ -202,7 +262,7 @@
 | 功能点 | 说明 |
 | --- | --- |
 | Word 系 | `doc` `docx` `rtf` `odt` → Stirling（`wps` 不在上游支持范围，已移除） |
-| Excel 系 | `xls` `xlsx` `xlsm` `xlsb` `csv` `ods` → Stirling |
+| Excel 系 | `xls` `xlsx` `xlsm` `xlsb` `ods` → Stirling（`.csv` 归 14.4 那一组，有自己的开关） |
 | PPT 系 | `ppt` `pptx` `pptm` `pps` `ppsx` `odp` → Stirling |
 | 批量 | 多选文件 → 后台排队逐个转，转完一张卡片列出「✓ 输出文件名 / ✗ 失败原因」 |
 | 输出规则 | 输出到源文件所在目录，同名文件不覆盖（自动加序号） |
@@ -291,12 +351,12 @@
 | 计划任务 | 更新编排、升级助手、`WaaSMedic\PerformRemediation` 一并停用——最后这个是微软留的自我修复任务，专门把被禁用的更新组件改回去，漏掉它几天就会失效 |
 | 权限 | 改这些需要管理员：点按钮弹 UAC，不同意就什么都不做；查询状态不需要管理员，随时可看 |
 | 状态显示 | 已阻止 / 允许 / 只关了一半（被系统改回去一部分，再点一次即可）/ 未知（读不到，不谎报） |
-| 命令行 | `--update-block on|off|status`，`status` 只读；界面没权限时也是带这个开关把自己以管理员身份重启一次 |
+| 命令行 | `--update-block on / off / status`，`status` 只读；界面没权限时也是带这个开关把自己以管理员身份重启一次 |
 | 实现 | `core/win/WindowsUpdateGuard`：脚本生成与状态解析都是纯字符串处理，可直接单测；执行走 PowerShell `-EncodedCommand`（UTF-16LE + Base64，免去层层转义），脚本只回传 ASCII 标记行，解析不受系统语言影响 |
 
 ---
 
-## 三、全局能力
+## 四、全局能力
 
 | 能力 | 说明 |
 | --- | --- |
@@ -310,19 +370,19 @@
 | 结果卡片 | 无论程序开着还是没开，都在右下角弹同一张自绘卡片：圆角 + 阴影 + 淡入，配色跟随主题，12 秒自动关闭、鼠标移入暂停 |
 | 拖放 | JSON、Base64、哈希摘要、图片信息、OCR、图片转 PDF 六页支持把文件直接拖进来；Base64 页拖入图片会自动切到图片模式 |
 | 一键复制 | 所有结果区都有复制按钮，字符串类结果自动去掉引号 |
-| 命令行 | `大力丸.exe --to-pdf "D:\a.pptx"`、`--to-docx "b.pdf"` 可被脚本或其他程序调用；`--update-block on|off|status` 动更新开关。主窗口开着时转换类也只做后台处理，不改窗口状态 |
+| 命令行 | `大力丸.exe --to-pdf "D:\a.pptx"`、`--to-docx "b.pdf"` 可被脚本或其他程序调用；`--update-block on / off / status` 控制更新开关。主窗口开着时转换类也只做后台处理，不改窗口状态 |
 | 后台执行 | 读盘、解析、转换、识别都在后台线程，界面不卡；连续操作会丢弃过期结果 |
 | 本地记录 | `~/.daliwan/` 下：`settings.properties`（偏好）、`instance.port`（单实例通道）、`convert.log`（转换日志）、`update-guard.log`（更新开关日志）、`dnd.log`（拖放耗时）、`theme.cache`（主题） |
 | 离线 | 不发起任何网络请求 |
 
 ---
 
-## 四、技术底座
+## 五、技术底座
 
 | 层 | 选型 |
 | --- | --- |
 | 运行时 | JDK 25 + JavaFX 25（版本与运行时对齐；RichTextFX 需 0.11.7+ 才适配 JavaFX 25） |
-| PDF | Apache PDFBox 3.0.8（拆分 / 合并 / 图片转 PDF / 文本提取） |
+| PDF | Apache PDFBox 3.0.8（拆分 / 合并 / 图片转 PDF / PDF 转图片 / CSV 转 PDF 的自绘表格 / 文本提取） |
 | 二维码 | ZXing 3.5.4（生成 + 识别） |
 | 图片元数据 | metadata-extractor（EXIF / IPTC / XMP） |
 | JSON | Jackson（解析与树构建） |
@@ -330,24 +390,24 @@
 | OCR | RapidOCR 0.0.7 + PP-OCRv4 ONNX 模型（本地推理） |
 | Office | Stirling Office Convert 0.2.2 两个模块 + PDFBox 3.0.8 + POI 5.5.1（MIT / Apache-2.0，内嵌，无需 Office / LibreOffice；需 Java 25）：`stirling-office-convert-topdf` 负责 Office → PDF，`stirling-office-convert`（core）负责 PDF → Office |
 | EMF 图元 | commons-math3 3.6.1——POI 的 EMF 渲染（HemfPicture）要用它做坐标变换；POI 把它标成可选依赖，必须显式声明，否则文档里嵌了 EMF 图（Visio / 公式编辑器导出的图）转换会整份失败 |
+| AVIF | avif-imageio-native-reader 0.1.0（libavif + libdav1d 的 JNI 包装，LGPL-3.0；原生库 BSD-2-Clause，随包只留 Windows x64）——JDK 的 ImageIO 不认 AV1，纯 Java 没有解码器 |
 | 打包 | maven-shade（可执行 fat jar）→ jlink（精简运行时）→ jpackage（app-image）→ zip |
-| 协议 | **Apache-2.0**（`LICENSE` 全文 + `NOTICE` 第三方归属 + pom `<licenses>`）；仓库内无商业授权组件 |
-| 体积 | fat jar 63 MB ｜ 绿色版 zip 94.1 MB ｜ 解压后 ~116 MB（运行时 51 MB + 应用 65 MB）<br>大头：OCR 模型与动态库二十 MB、POI + fesod 十二 MB、Java 25 运行时（GraalVM jlink，已删掉用不上的 JVMCI 编译器）<br>已做的精简：jlink 只打包 jdeps 实际需要的模块、排除 ehcache / jai-imageio、剔除 PP-OCRv3 模型（commons-math3 曾被排除，2026-11 发现 EMF 图需要它，已加回）；再往下只能动 OCR（改成首次使用时下载，主包可到 79 MB，但第一次用要联网） |
-| 质量 | 363 个单元测试，`core` 层不引用 JavaFX，界面切换集中在应用入口；会改系统的代码（更新开关）只测脚本与解析，不在测试里真跑 |
+| 协议 | **Apache-2.0**（`LICENSE` 全文 + `NOTICE` 第三方归属 + pom `<licenses>`）；仓库内无商业授权组件；AVIF 原生库的 LGPL / BSD 全文收在 `licenses/` 随包分发 |
+| 体积 | fat jar 64.5 MB ｜ 绿色版 zip 95.6 MB ｜ 解压后 ~116 MB（运行时 51 MB + 应用 65 MB）<br>大头：OCR 模型与动态库二十 MB、POI + fesod 十二 MB、AVIF 原生库、Java 25 运行时（GraalVM jlink，已删掉用不上的 JVMCI 编译器）<br>已做的精简：jlink 只打包 jdeps 实际需要的模块、排除 ehcache / jai-imageio、剔除 PP-OCRv3 模型、shade 只留 `META-INF/native/amd64/*.dll`；（commons-math3 曾被排除，2026-11 发现 EMF 图需要它，已加回） |
+| 质量 | 448 个单元测试，`core` 层不引用 JavaFX，界面切换集中在应用入口；会改系统的代码（更新开关）只测脚本与解析，不在测试里真跑 |
 
 ---
 
-## 五、已知限制
+## 六、已知限制
 
 | 限制 | 现状与原因 |
 | --- | --- |
 | `.wps` 不再支持 | Stirling 引擎不支持 WPS 私有格式，可转换列表已移除；需要时先用 WPS 另存为 docx |
 | AVIF 只转不写、只认第一帧 | 只做 AVIF → JPG / PNG 这一个方向（写出 AVIF 需要编码器，收益不大）；多帧动图只取第一帧，不产出序列 |
 | PDF 转 Office 只是「近似还原」 | 反解得到的是可编辑内容（段落 / 标题 / 列表 / 表格），不是版式的像素级复刻：多栏混排、艺术字、手写批注、复杂表格合并单元格会退化；扫描件（图片型 PDF）没有文本层，转出来是空的，要先走 OCR |
-| PPT 在受限环境会失败 | 评估版 Slides 初始化时要调 `reg.exe` 读 Shell Folders 定位字体，被安全策略禁用 reg 的机器上会报错 |
 | 图片转 PDF 无版式选项 | 每页就是图片原始尺寸，没有 A4 适配、页边距、统一页面尺寸，打印会大小不一 |
 | PDF 能力偏基础 | 只有拆分与合并，没有压缩、加密、页面旋转 / 删除 / 重排、加水印、提取图片 |
-| 图片能力有限 | 能查看元数据、去除元信息；没有压缩、格式转换、裁剪、加水印 |
+| 图片能力有限 | 能查看元数据、去除元信息、AVIF → JPG / PNG；没有通用格式互转（如 PNG ⇄ JPG / WebP）、压缩、裁剪、加水印 |
 | 去除元信息的格式边界 | JPEG / PNG / WebP / GIF 走无损剪裁，BMP / TIFF 退回重编码（画质与体积会有变化）；HEIC / RAW 需要专门解码器，暂不支持，会提示先转成 JPEG 或 PNG |
 | SQL 只认日志形态 | MyBatis SQL 页处理的是已经绑定好参数的 `?` 日志；`#{}` 模板与 `<if>` / `<foreach>` 动态标签不在此页展开 |
 | 拖放不统一 | PDF 拆分合并、二维码识别、文本比对这三页目前只能点按钮选文件 |
@@ -363,7 +423,7 @@
 
 ---
 
-## 六、后续建议
+## 七、后续建议
 
 按「投入产出比」排序，前四条是投入小、立刻能感知收益的。
 
