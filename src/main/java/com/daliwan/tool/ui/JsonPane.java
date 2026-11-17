@@ -4,6 +4,7 @@ import com.daliwan.tool.core.IndentStyle;
 import com.daliwan.tool.core.JsonDocument;
 import com.daliwan.tool.core.JsonFormatException;
 import com.daliwan.tool.core.JsonFormatter;
+import com.daliwan.tool.core.JsonSearch;
 import com.daliwan.tool.core.JsonTable;
 import com.daliwan.tool.core.JsonTreeBuilder;
 import com.daliwan.tool.core.JsonTreeNode;
@@ -32,6 +33,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
@@ -48,6 +50,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.util.Duration;
+import org.fxmisc.richtext.CodeArea;
 
 import java.io.File;
 import java.io.IOException;
@@ -129,6 +132,27 @@ public class JsonPane extends VBox {
     private final ContextMenu exportMenu = new ContextMenu();
     private final Button copyButton = UiKit.copyButton("复制 JSON", () -> editor.getText());
 
+    // ---------------------------------------------------------------- 查找条
+
+    private final TextField findField = new TextField();
+    private final Label findCount = new Label();
+    private final Label findScope = new Label();
+    private final CheckBox findCaseToggle = new CheckBox("区分大小写");
+    private final Button findPrevButton = new Button("上一个");
+    private final Button findNextButton = new Button("下一个");
+    private final Button findCloseButton = new Button("✕");
+    private HBox findBar;
+
+    /** 查找输入的防抖：8MB 的文档每次按键都全量搜一遍没必要，停顿再算。 */
+    private final PauseTransition findDebounce = new PauseTransition(Duration.millis(200));
+
+    /** 文本视图的匹配区间（字符下标），树 / 表格视图各自用下面的列表。 */
+    private final List<int[]> textMatches = new ArrayList<>();
+    private final List<JsonTreeNode> nodeMatches = new ArrayList<>();
+    /** 表格视图的匹配位置：第 0 位是行号、第 1 位是列号（行号列不计）。 */
+    private final List<int[]> cellMatches = new ArrayList<>();
+    private int matchIndex = -1;
+
     /** 表格视图的数据源切换：一份 JSON 里常常有好几处数组。 */
     private final Label sourceLabel = new Label("数据源");
     private final ComboBox<JsonTable.Candidate> sourceBox = new ComboBox<>();
@@ -190,10 +214,12 @@ public class JsonPane extends VBox {
         configureShortcut();
 
         HBox toolbar = buildToolbar();
+        findBar = buildFindBar();
         VBox.setVgrow(treeHost, Priority.ALWAYS);
-        getChildren().addAll(toolbar, treeHost, buildStatusBar());
+        getChildren().addAll(toolbar, findBar, treeHost, buildStatusBar());
 
         debounce.setOnFinished(e -> validateLive());
+        findDebounce.setOnFinished(e -> runSearch(false));
         textToggle.setSelected(true);
     }
 
@@ -233,6 +259,11 @@ public class JsonPane extends VBox {
         collapseButton.setDisable(true);
         collapseButton.setOnAction(e -> setExpandedAll(false));
 
+        Button findButton = new Button("查找");
+        findButton.getStyleClass().add("ghost-button");
+        findButton.setTooltip(new Tooltip("在 JSON 里查找字符串，确认某个字段 / 值是否存在（Ctrl+F）"));
+        findButton.setOnAction(e -> openFind());
+
         Button sampleButton = new Button("示例");
         sampleButton.getStyleClass().add("ghost-button");
         sampleButton.setOnAction(e -> {
@@ -252,8 +283,64 @@ public class JsonPane extends VBox {
 
         HBox bar = new HBox(8, toolbarHint, spacer, textToggle, treeToggle, tableToggle,
                 indentLabel, indentBox, formatButton, minifyButton, unescapeButton, unicodeToggle,
-                expandButton, collapseButton, sampleButton, clearButton);
+                expandButton, collapseButton, findButton, sampleButton, clearButton);
         bar.setAlignment(Pos.CENTER_LEFT);
+        return bar;
+    }
+
+    /**
+     * 查找条：输入框 + 计数 + 上一个 / 下一个 + 区分大小写。
+     *
+     * <p>它是一条独立的一行，关闭后连占位一起收掉（{@code managed=false}），
+     * 不挤压内容区的高度。之所以不做成弹窗：查找是「边看边比」的活，
+     * 遮住内容等于让用户凭记忆搜索。
+     *
+     * <p>三个视图共用同一条，搜索范围跟着当前视图走（见 {@link #findScope}）：
+     * 文本搜原文，树搜键名与值，表格搜单元格。计数本身就是「是否存在于 JSON」
+     * 这个问题的答案，所以放在输入框紧右边，边打字边更新。
+     */
+    private HBox buildFindBar() {
+        findField.setPromptText("查找字符串…");
+        findField.getStyleClass().add("find-field");
+        findField.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                jumpMatch(event.isShiftDown() ? -1 : 1);
+                event.consume();
+            } else if (event.getCode() == KeyCode.ESCAPE) {
+                closeFind();
+                event.consume();
+            }
+        });
+        findField.textProperty().addListener((observable, old, now) -> findDebounce.playFromStart());
+
+        findCount.getStyleClass().add("find-count");
+        findCount.setMinWidth(58);
+
+        findScope.getStyleClass().add("hint");
+
+        findCaseToggle.setFocusTraversable(false);
+        findCaseToggle.setTooltip(new Tooltip("默认不区分大小写：搜 admin 也能命中 Admin"));
+        findCaseToggle.selectedProperty().addListener((observable, old, now) -> runSearch(false));
+
+        // 回车是「下一个」的主要通道；按钮是给鼠标用户的，也顺带把快捷键写进提示
+        findPrevButton.getStyleClass().add("find-nav");
+        findPrevButton.setTooltip(new Tooltip("上一个（Shift+回车）"));
+        findPrevButton.setOnAction(e -> jumpMatch(-1));
+        findNextButton.getStyleClass().add("find-nav");
+        findNextButton.setTooltip(new Tooltip("下一个（回车）"));
+        findNextButton.setOnAction(e -> jumpMatch(1));
+
+        findCloseButton.getStyleClass().add("find-nav");
+        findCloseButton.setTooltip(new Tooltip("关闭（Esc）"));
+        findCloseButton.setOnAction(e -> closeFind());
+
+        Region spacer = UiKit.spacer();
+        HBox bar = new HBox(8, findField, findCount, findPrevButton, findNextButton,
+                findCaseToggle, spacer, findScope, findCloseButton);
+        bar.getStyleClass().add("find-bar");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setVisible(false);
+        bar.setManaged(false);
         return bar;
     }
 
@@ -480,7 +567,14 @@ public class JsonPane extends VBox {
 
     private void configureShortcut() {
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.isControlDown() && event.getCode() == KeyCode.ENTER) {
+            if (event.isControlDown() && event.getCode() == KeyCode.F) {
+                // 查找：不论焦点在代码框、树还是表格里都能唤起（事件过滤器先于控件处理）
+                openFind();
+                event.consume();
+            } else if (event.getCode() == KeyCode.ESCAPE && findBar.isVisible()) {
+                closeFind();
+                event.consume();
+            } else if (event.isControlDown() && event.getCode() == KeyCode.ENTER) {
                 // 文本态快捷格式化；树 / 表格态等同于按当前内容重建
                 switch (view) {
                     case TREE -> showTree();
@@ -490,6 +584,224 @@ public class JsonPane extends VBox {
                 event.consume();
             }
         });
+    }
+
+    // ---------------------------------------------------------------- 查找
+
+    /** 呼出查找条：已有查找词就沿用它并重新定位，没有就把焦点给输入框。 */
+    private void openFind() {
+        boolean wasVisible = findBar.isVisible();
+        findBar.setVisible(true);
+        findBar.setManaged(true);
+        findScope.setText(scopeText());
+        if (wasVisible) {
+            // 再次 Ctrl+F 只是把焦点挪回输入框，不打断当前的搜索位置
+            findField.requestFocus();
+            findField.selectAll();
+            return;
+        }
+        findField.requestFocus();
+        findField.selectAll();
+        findDebounce.stop();
+        runSearch(false);
+    }
+
+    /** 收起查找条；查找内容与当前位置保留，下次 Ctrl+F 接着用。 */
+    private void closeFind() {
+        findDebounce.stop();
+        findBar.setVisible(false);
+        findBar.setManaged(false);
+        // 焦点还给内容，方便接着按 Ctrl+Z 之类的操作
+        switch (view) {
+            case TREE -> treeView.requestFocus();
+            case TABLE -> tableView.requestFocus();
+            default -> editor.requestFocusOnArea();
+        }
+    }
+
+    /** 查找范围的一句话说明，随视图切换。 */
+    private String scopeText() {
+        return switch (view) {
+            case TREE -> "范围：键名与值";
+            case TABLE -> "范围：表格单元格";
+            default -> "范围：全部文本";
+        };
+    }
+
+    /**
+     * 按当前视图重新搜索。
+     *
+     * @param keepPosition {@code true} 保持当前位置（文本被改写后刷新用），
+     *                     {@code false} 回到第一处（查找词变了，理应从头看）
+     */
+    private void runSearch(boolean keepPosition) {
+        runSearch(keepPosition, true);
+    }
+
+    /**
+     * 只重算匹配、不移动视口。
+     *
+     * <p>用户正在编辑框里打字时也会走到这里（内容变了，计数得跟着变），
+     * 这时如果顺手跳到匹配处，光标会被从正在敲的位置拽走。
+     */
+    private void refreshFindResults() {
+        if (findBar == null || !findBar.isVisible()) {
+            return;
+        }
+        runSearch(true, false);
+    }
+
+    private void runSearch(boolean keepPosition, boolean jump) {
+        if (findBar == null || !findBar.isVisible()) {
+            return;
+        }
+        findDebounce.stop();
+        String query = findField.getText();
+        boolean caseSensitive = findCaseToggle.isSelected();
+
+        textMatches.clear();
+        nodeMatches.clear();
+        cellMatches.clear();
+
+        if (!query.isEmpty()) {
+            switch (view) {
+                case TREE -> {
+                    TreeItem<JsonTreeNode> root = treeView.getRoot();
+                    if (root != null) {
+                        nodeMatches.addAll(JsonSearch.findNodes(root.getValue(), query, caseSensitive));
+                    }
+                }
+                case TABLE -> collectCellMatches(query, caseSensitive);
+                default -> textMatches.addAll(
+                        JsonSearch.findAll(editor.getText(), query, caseSensitive));
+            }
+        }
+
+        int size = matchCount();
+        if (size == 0) {
+            matchIndex = -1;
+        } else if (keepPosition && matchIndex >= 0) {
+            matchIndex = Math.min(matchIndex, size - 1);
+        } else {
+            matchIndex = 0;
+        }
+        updateMatchCount();
+        if (jump) {
+            jumpToCurrent();
+        }
+    }
+
+    /** 表格里逐格找：行号列不算，否则搜个数字每行都会命中。 */
+    private void collectCellMatches(String query, boolean caseSensitive) {
+        for (int row = 0; row < tableView.getItems().size(); row++) {
+            List<String> cells = tableView.getItems().get(row);
+            for (int column = 1; column < cells.size(); column++) {
+                String cell = cells.get(column);
+                if (cell != null && !cell.isEmpty()
+                        && !JsonSearch.findAll(cell, query, caseSensitive).isEmpty()) {
+                    cellMatches.add(new int[]{row, column});
+                }
+            }
+        }
+    }
+
+    private int matchCount() {
+        return switch (view) {
+            case TREE -> nodeMatches.size();
+            case TABLE -> cellMatches.size();
+            default -> textMatches.size();
+        };
+    }
+
+    /** 到下一处 / 上一处，绕回另一端。 */
+    private void jumpMatch(int delta) {
+        int size = matchCount();
+        if (size == 0) {
+            updateMatchCount();
+            return;
+        }
+        matchIndex = matchIndex < 0 ? 0 : Math.floorMod(matchIndex + delta, size);
+        updateMatchCount();
+        jumpToCurrent();
+    }
+
+    private void updateMatchCount() {
+        int size = matchCount();
+        boolean empty = findField.getText().isEmpty();
+        if (empty) {
+            findCount.setText("");
+            findCount.getStyleClass().remove("find-count-empty");
+        } else if (size == 0) {
+            findCount.setText("无匹配");
+            if (!findCount.getStyleClass().contains("find-count-empty")) {
+                findCount.getStyleClass().add("find-count-empty");
+            }
+        } else {
+            findCount.setText((matchIndex + 1) + " / " + size);
+            findCount.getStyleClass().remove("find-count-empty");
+        }
+        findPrevButton.setDisable(size == 0);
+        findNextButton.setDisable(size == 0);
+    }
+
+    /** 把当前位置的那一处露出来：文本选中并滚动、树展开并选中、表格选行。 */
+    private void jumpToCurrent() {
+        if (matchIndex < 0) {
+            return;
+        }
+        switch (view) {
+            case TREE -> {
+                if (matchIndex < nodeMatches.size()) {
+                    revealNode(nodeMatches.get(matchIndex).segments());
+                }
+            }
+            case TABLE -> {
+                if (matchIndex < cellMatches.size()) {
+                    int[] hit = cellMatches.get(matchIndex);
+                    tableView.getSelectionModel().select(hit[0]);
+                    tableView.scrollTo(hit[0]);
+                    if (hit[1] < tableView.getColumns().size()) {
+                        // 焦点格加一层框：一眼能看出命中的是哪一列
+                        tableView.getFocusModel().focus(hit[0], tableView.getColumns().get(hit[1]));
+                    }
+                }
+            }
+            default -> {
+                if (matchIndex < textMatches.size()) {
+                    int[] range = textMatches.get(matchIndex);
+                    CodeArea area = editor.codeArea();
+                    area.selectRange(range[0], range[1]);
+                    // 光标在匹配处，滚动跟着走；焦点仍留在查找框，便于继续改词
+                    area.requestFollowCaret();
+                }
+            }
+        }
+    }
+
+    /**
+     * 展开路径并选中节点。
+     *
+     * <p>子节点是懒建的，这里一层层 {@code getChildren()} 会顺带把它们建出来，
+     * 否则深层节点在树里还不存在，选中也就无从谈起。
+     */
+    private void revealNode(List<Integer> segments) {
+        TreeItem<JsonTreeNode> item = treeView.getRoot();
+        if (item == null) {
+            return;
+        }
+        item.setExpanded(true);
+        for (int index : segments) {
+            if (index < 0 || index >= item.getChildren().size()) {
+                return;
+            }
+            item = item.getChildren().get(index);
+            item.setExpanded(true);
+        }
+        treeView.getSelectionModel().select(item);
+        int row = treeView.getRow(item);
+        if (row >= 0) {
+            treeView.scrollTo(Math.max(0, row - 3));
+        }
     }
 
     /**
@@ -730,6 +1042,8 @@ public class JsonPane extends VBox {
         if (view != View.TEXT) {
             return;
         }
+        // 文本变了，查找计数也得跟上；只重算不跳转，别把用户正在敲的光标拽走
+        refreshFindResults();
         try {
             String text = sourceText();
             if (text.isBlank()) {
@@ -797,6 +1111,12 @@ public class JsonPane extends VBox {
 
         syncSourceBar();
         updateHighlightNote();
+
+        if (findBar != null && findBar.isVisible()) {
+            // 视图一换搜索范围就变了（原文 / 键名与值 / 单元格），计数得跟着重算
+            findScope.setText(scopeText());
+            runSearch(false);
+        }
 
         if (text) {
             editor.requestFocusOnArea();
@@ -905,6 +1225,8 @@ public class JsonPane extends VBox {
         collapseButton.setDisable(false);
         setStatus("✓ 共 " + nodeCount + " 个节点，最大深度 " + maxDepth
                 + "，右键节点可复制或删除", false);
+        // 树刚建好时查找可能已经打开着（比如文本态搜过再切过来），这里补上结果
+        refreshFindResults();
     }
 
     /**
@@ -1019,6 +1341,7 @@ public class JsonPane extends VBox {
         copyButton.setDisable(true);
         setStatus("", false);
         viewGroup.selectToggle(textToggle);
+        refreshFindResults();
     }
 
     // ---------------------------------------------------------------- 表格
@@ -1161,6 +1484,7 @@ public class JsonPane extends VBox {
             tablePlaceholder.setManaged(true);
             exportButton.setDisable(true);
             setStatus("✓ 空数组，0 行" + sourceSuffix(candidateCount), false);
+            refreshFindResults();
             return;
         }
 
@@ -1207,6 +1531,7 @@ public class JsonPane extends VBox {
         }
         message.append(sourceSuffix(candidateCount));
         setStatus(message.toString(), false);
+        refreshFindResults();
     }
 
     /**
@@ -1601,6 +1926,27 @@ public class JsonPane extends VBox {
 
         return new ContextMenu(copyPath, copyKey, copyValue,
                 new SeparatorMenuItem(), delete);
+    }
+
+    /** 供自动化自检：呼出查找条并搜指定词，返回当前视图下的匹配数。 */
+    public int findNow(String query) {
+        findBar.setVisible(true);
+        findBar.setManaged(true);
+        findScope.setText(scopeText());
+        findField.setText(query);
+        findDebounce.stop();
+        runSearch(false);
+        return matchCount();
+    }
+
+    /** 供自动化自检：当前视图下的匹配数。 */
+    public int findMatchCount() {
+        return matchCount();
+    }
+
+    /** 供自动化自检：计数文字（如「1 / 3」或「无匹配」）。 */
+    public String findCountText() {
+        return findCount.getText();
     }
 
     /** 供自动化自检：列出某个节点的右键菜单项（分隔线不计）。 */

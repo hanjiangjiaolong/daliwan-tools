@@ -346,6 +346,52 @@
     -fx-font-weight: bold;
 }
 
+/* ------------------------------ JSON 查找条 */
+/* 独占一行浮在工具栏下方，关闭时 managed=false 连占位一起收掉。
+   做成浅色小卡片而不是弹窗：查找要边看内容边比，遮住内容就没法比了。 */
+.find-bar {
+    -fx-background-color: -c-surface-3;
+    -fx-background-radius: 8;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 6 10 6 10;
+}
+
+.find-field {
+    -fx-font-size: 12px;
+    -fx-pref-width: 260;
+    -fx-padding: 4 9 4 9;
+}
+
+/* 计数：平时弱化，无匹配才变红——红色只留给真正要用户注意的状态 */
+.find-count {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -c-text-3;
+}
+
+.find-count-empty {
+    -fx-text-fill: -c-danger;
+}
+
+/* 上一个 / 下一个 / 关闭：比工具栏按钮再小一号 */
+.find-nav {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -c-text-2;
+    -fx-background-color: transparent;
+    -fx-border-color: -c-border-strong;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-border-width: 1;
+    -fx-padding: 3 10 3 10;
+    -fx-cursor: hand;
+}
+
+.find-nav:hover {
+    -fx-background-color: -c-hover;
+    -fx-text-fill: -c-text;
+}
+
 .hyperlink,
 .install-link {
     -fx-font-size: 11.5px;
