@@ -88,7 +88,9 @@ class ContextMenuIntegrationTest {
         assertTrue(ContextMenuIntegration.covers(".doc"));
         assertTrue(ContextMenuIntegration.covers(".xlsx"));
         assertTrue(ContextMenuIntegration.covers(".pptx"));
-        assertTrue(ContextMenuIntegration.covers(".CSV"), "大小写不敏感");
+        assertTrue(ContextMenuIntegration.covers(".XLS"), "大小写不敏感");
+        // .csv 归了「CSV 转换」组：两个开关都往 .csv 上挂动作会互相清对方的键
+        assertFalse(ContextMenuIntegration.covers(".csv"));
         assertFalse(ContextMenuIntegration.covers(".pdf"));
         assertFalse(ContextMenuIntegration.covers(".txt"));
     }
@@ -324,7 +326,8 @@ class ContextMenuIntegrationTest {
         for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.ALL) {
             assertFalse(verb.menuText().contains("大力丸"), "二级菜单名不该重复一级名字：" + verb.menuText());
         }
-        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 图片转 PDF / 转 JPG / 转 PNG",
+        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 图片转 PDF"
+                        + " / 转 JPG / 转 PNG / 转 Excel / 转 PDF",
                 ContextMenuIntegration.submenuSummary(ContextMenuIntegration.ALL));
     }
 

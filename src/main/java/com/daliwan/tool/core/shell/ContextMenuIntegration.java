@@ -1,6 +1,7 @@
 package com.daliwan.tool.core.shell;
 
 import com.daliwan.tool.core.AvifConverter;
+import com.daliwan.tool.core.cli.CsvCommand;
 import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.doc.PdfToOfficeConverter;
@@ -29,9 +30,9 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>菜单是**两级**的：不管什么文件类型，右键里只出现一个「{@value #MENU_TITLE}」入口，
  * 展开后才是具体动作——PDF 上五项（转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片），
- * AVIF 上两项（转 JPG / 转 PNG），Office 文件上一项（转 PDF），图片文件上也一项
- * （图片转 PDF）。一个类型能转的格式越多，越不该把它们平铺在右键上；
- * 只有一个动作的类型则直接平铺成「大力丸 · 转 PDF」。
+ * AVIF 上两项（转 JPG / 转 PNG），CSV 上两项（转 Excel / 转 PDF），Office 文件上一项
+ * （转 PDF），图片文件上也一项（图片转 PDF）。一个类型能转的格式越多，越不该把它们
+ * 平铺在右键上；只有一个动作的类型则直接平铺成「大力丸 · 转 PDF」。
  *
  * <p>级联菜单走 {@code SubCommands} 这一种写法：父键的 {@code SubCommands} 置空串，
  * 具体动作放在父键自己的 {@code Shell} 子键下——全部落在 HKCU 内，不需要管理员权限，
@@ -61,7 +62,24 @@ public final class ContextMenuIntegration {
 
     /** Office → PDF：挂在 Word / Excel / PPT 等文件上。 */
     public static final MenuVerb TO_PDF = new MenuVerb("DaliwanToPdf", "转 PDF",
-            "--to-pdf", List.copyOf(StirlingEngine.extensions()));
+            "--to-pdf", toPdfExtensions());
+
+    /**
+     * 「转 PDF」的挂载扩展名：引擎能力范围去掉 {@code .csv}。
+     *
+     * <p>CSV 有自己的「CSV 转换」组（转 Excel / 转 PDF）；要是两个开关都往
+     * .csv 上挂动作，安装脚本会互相清理对方的键——Excel 家族挂一项、
+     * CSV 组挂两项，同一扩展名只能归一个组。
+     */
+    private static List<String> toPdfExtensions() {
+        List<String> all = new ArrayList<>(StirlingEngine.extensions().size());
+        for (String extension : StirlingEngine.extensions()) {
+            if (!".csv".equalsIgnoreCase(extension)) {
+                all.add(extension);
+            }
+        }
+        return List.copyOf(all);
+    }
 
     /** 图片 → PDF：一张图片一页，多选时合成一份。 */
     public static final MenuVerb IMAGE_TO_PDF = new MenuVerb("DaliwanImageToPdf", "图片转 PDF",
@@ -73,6 +91,13 @@ public final class ContextMenuIntegration {
                     AvifConverter.Target.JPG.flag(), AvifConverter.extensions()),
             new MenuVerb("DaliwanAvifToPng", "转 PNG",
                     AvifConverter.Target.PNG.flag(), AvifConverter.extensions()));
+
+    /** CSV → Excel / PDF：两个目标格式各一项，都挂在 .csv 上。 */
+    public static final List<MenuVerb> CSV_ACTIONS = List.of(
+            new MenuVerb("DaliwanCsvToXlsx", "转 Excel",
+                    CsvCommand.XLSX_FLAG, CsvCommand.extensions()),
+            new MenuVerb("DaliwanCsvToPdf", "转 PDF",
+                    CsvCommand.PDF_FLAG, CsvCommand.extensions()));
 
     /**
      * 「转 PDF」那一组：Office 文件一个平铺项、图片一个平铺项。
@@ -122,6 +147,7 @@ public final class ContextMenuIntegration {
         // 插在中间会让已有的测试与排查用的脚本对照全部错位
         all.add(IMAGE_TO_PDF);
         all.addAll(AVIF_ACTIONS);
+        all.addAll(CSV_ACTIONS);
         ALL = List.copyOf(all);
     }
 

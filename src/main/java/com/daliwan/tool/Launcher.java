@@ -1,6 +1,7 @@
 package com.daliwan.tool;
 
 import com.daliwan.tool.core.cli.AvifCommand;
+import com.daliwan.tool.core.cli.CsvCommand;
 import com.daliwan.tool.core.cli.ImagePdfCommand;
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
@@ -43,6 +44,10 @@ public final class Launcher {
         }
         if (AvifCommand.matches(args)) {
             AvifCommand.run(args);
+            return;
+        }
+        if (CsvCommand.matches(args)) {
+            CsvCommand.run(args);
             return;
         }
         if (UpdateCommand.matches(args)) {
