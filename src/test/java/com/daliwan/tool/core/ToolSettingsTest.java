@@ -20,6 +20,50 @@ class ToolSettingsTest {
         assertTrue(settings.isVisible("hash"));
         assertTrue(settings.isVisible("json"));
         assertTrue(settings.hiddenIds().isEmpty());
+        // 窗口尺寸也没记过，首次启动应走默认比例而不是 0×0
+        assertEquals(0, settings.windowWidth());
+        assertEquals(0, settings.windowHeight());
+        assertFalse(settings.windowMaximized());
+    }
+
+    @Test
+    @DisplayName("窗口尺寸与最大化状态保存后重新加载仍然生效")
+    void persistsWindowBounds(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("settings.properties");
+
+        ToolSettings first = ToolSettings.load(file);
+        first.setWindowBounds(1280.5, 742);
+        first.setWindowMaximized(true);
+        first.save();
+
+        ToolSettings reloaded = ToolSettings.load(file);
+        assertEquals(1280.5, reloaded.windowWidth());
+        assertEquals(742, reloaded.windowHeight());
+        assertTrue(reloaded.windowMaximized());
+    }
+
+    @Test
+    @DisplayName("窗口尺寸记一半不落盘，坏值按没记过处理")
+    void rejectsPartialOrCorruptWindowBounds(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("settings.properties");
+        // 只记宽度（高度非法），两个都不该写出去
+        ToolSettings first = ToolSettings.load(file);
+        first.setWindowBounds(800, 0);
+        first.save();
+        ToolSettings reloaded = ToolSettings.load(file);
+        assertEquals(0, reloaded.windowWidth());
+        assertEquals(0, reloaded.windowHeight());
+
+        // 手改文件塞进坏值（负数 / 非数字 / NaN），加载时全部退回「没记过」
+        Files.writeString(file, """
+                window.width=-500
+                window.height=abc
+                window.maximized=true
+                """);
+        ToolSettings corrupted = ToolSettings.load(file);
+        assertEquals(0, corrupted.windowWidth());
+        assertEquals(0, corrupted.windowHeight());
+        assertTrue(corrupted.windowMaximized(), "最大化标志是普通布尔，坏尺寸不影响它");
     }
 
     @Test

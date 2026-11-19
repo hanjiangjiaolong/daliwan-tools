@@ -46,6 +46,9 @@ public final class ToolSettings {
     private static final String SHELL_CSV_COMMAND_KEY = "shell.csv.menu.command";
     private static final String SHELL_CSV_VERBS_KEY = "shell.csv.menu.verbs";
     private static final String WIN11_CLASSIC_KEY = "shell.win11.classic";
+    private static final String WINDOW_WIDTH_KEY = "window.width";
+    private static final String WINDOW_HEIGHT_KEY = "window.height";
+    private static final String WINDOW_MAXIMIZED_KEY = "window.maximized";
 
     /** 主题名：跟随系统 / 深色 / 浅色。 */
     public static final String THEME_SYSTEM = "system";
@@ -83,6 +86,12 @@ public final class ToolSettings {
     private String shellCsvVerbs = "";
     /** 是否把 Win11 的右键菜单换回经典样式，让第三方菜单项直接显示。 */
     private boolean win11ClassicMenu;
+    /** 上次退出时的窗口宽度（未最大化的普通态），0 表示还没记过——首次启动走默认比例。 */
+    private double windowWidth;
+    /** 上次退出时的窗口高度（未最大化的普通态），0 表示还没记过。 */
+    private double windowHeight;
+    /** 上次退出时窗口是否最大化。 */
+    private boolean windowMaximized;
 
     private ToolSettings(Path file) {
         this.file = file;
@@ -149,7 +158,24 @@ public final class ToolSettings {
         settings.shellCsvVerbs = properties.getProperty(SHELL_CSV_VERBS_KEY, "").trim();
         settings.win11ClassicMenu = "true".equalsIgnoreCase(
                 properties.getProperty(WIN11_CLASSIC_KEY, "false").trim());
+        settings.windowWidth = parseSize(properties.getProperty(WINDOW_WIDTH_KEY));
+        settings.windowHeight = parseSize(properties.getProperty(WINDOW_HEIGHT_KEY));
+        settings.windowMaximized = "true".equalsIgnoreCase(
+                properties.getProperty(WINDOW_MAXIMIZED_KEY, "false").trim());
         return settings;
+    }
+
+    /** 解析窗口尺寸；坏值（手改文件、负数、NaN）一律当「没记过」处理，别让窗口起不来。 */
+    private static double parseSize(String value) {
+        if (value == null) {
+            return 0;
+        }
+        try {
+            double parsed = Double.parseDouble(value.trim());
+            return Double.isFinite(parsed) && parsed > 0 ? parsed : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /** 当前主题偏好：{@link #THEME_SYSTEM}、{@link #THEME_DARK} 或 {@link #THEME_LIGHT}。 */
@@ -311,6 +337,37 @@ public final class ToolSettings {
         this.win11ClassicMenu = enabled;
     }
 
+    /** 上次退出时的窗口宽度（普通态）；0 表示还没记录过。 */
+    public double windowWidth() {
+        return windowWidth;
+    }
+
+    /** 上次退出时的窗口高度（普通态）；0 表示还没记录过。 */
+    public double windowHeight() {
+        return windowHeight;
+    }
+
+    /** 上次退出时窗口是否最大化。 */
+    public boolean windowMaximized() {
+        return windowMaximized;
+    }
+
+    /**
+     * 记录窗口尺寸（普通态，即未最大化时的大小）。宽高任一不大于 0 就两个都不记，
+     * 避免只记一半导致下次启动起出一张比例失调的窗口。
+     */
+    public void setWindowBounds(double width, double height) {
+        if (width > 0 && height > 0) {
+            this.windowWidth = width;
+            this.windowHeight = height;
+        }
+    }
+
+    /** 记录退出时是否最大化；配合普通态尺寸，下次启动先按尺寸还原再最大化。 */
+    public void setWindowMaximized(boolean maximized) {
+        this.windowMaximized = maximized;
+    }
+
     /** 配置文件位置，用于界面上提示。 */
     public Path file() {
         return file;
@@ -342,6 +399,11 @@ public final class ToolSettings {
         properties.setProperty(SHELL_CSV_COMMAND_KEY, shellCsvCommand);
         properties.setProperty(SHELL_CSV_VERBS_KEY, shellCsvVerbs);
         properties.setProperty(WIN11_CLASSIC_KEY, Boolean.toString(win11ClassicMenu));
+        if (windowWidth > 0 && windowHeight > 0) {
+            properties.setProperty(WINDOW_WIDTH_KEY, Double.toString(windowWidth));
+            properties.setProperty(WINDOW_HEIGHT_KEY, Double.toString(windowHeight));
+            properties.setProperty(WINDOW_MAXIMIZED_KEY, Boolean.toString(windowMaximized));
+        }
         try (Writer writer = new OutputStreamWriter(
                 Files.newOutputStream(file), StandardCharsets.UTF_8)) {
             properties.store(writer, "大力丸 settings - hidden navigation entries");
