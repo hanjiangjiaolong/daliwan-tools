@@ -222,6 +222,28 @@ class ToolSettingsTest {
     }
 
     @Test
+    @DisplayName("SVG 转 ICO 的开关与路径指纹三件套独立保存")
+    void persistsSvgMenuGroup(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("settings.properties");
+
+        ToolSettings first = ToolSettings.load(file);
+        assertFalse(first.shellSvgMenu(), "新开关默认关闭，老用户不会被塞一个菜单");
+        first.setShellSvgMenu(true);
+        first.setShellSvgCommand("\"C:\\Tools\\大力丸.exe\" --svg-to-ico \"%1\"");
+        first.setShellSvgVerbs("DaliwanSvgToIco");
+        first.save();
+
+        ToolSettings reloaded = ToolSettings.load(file);
+        assertTrue(reloaded.shellSvgMenu());
+        assertEquals("\"C:\\Tools\\大力丸.exe\" --svg-to-ico \"%1\"", reloaded.shellSvgCommand());
+        assertEquals("DaliwanSvgToIco", reloaded.shellSvgVerbs());
+        assertFalse(reloaded.shellCsvMenu(), "开 SVG 组不该顺手打开 CSV 组");
+        String content = Files.readString(file);
+        assertTrue(content.contains("shell.svg.menu=true"));
+        assertTrue(content.contains("shell.svg.menu.verbs=DaliwanSvgToIco"));
+    }
+
+    @Test
     @DisplayName("非法主题值被忽略，保留原值")
     void ignoresUnknownTheme(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("settings.properties");

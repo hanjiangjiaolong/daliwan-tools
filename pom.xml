@@ -41,6 +41,7 @@
         <stirling.version>0.2.2</stirling.version>
         <rapidocr.version>0.0.7</rapidocr.version>
         <avif.version>0.1.0</avif.version>
+        <jsvg.version>2.2.0</jsvg.version>
         <sql.formatter.version>2.0.5</sql.formatter.version>
         <fesod.version>2.0.2-incubating</fesod.version>
         <slf4j.version>2.0.13</slf4j.version>
@@ -215,6 +216,17 @@
             <groupId>io.github.nemanjastokuca</groupId>
             <artifactId>avif-imageio-native-reader</artifactId>
             <version>${avif.version}</version>
+        </dependency>
+        <!--
+            SVG 渲染：jsvg 是纯 Java + Java2D 的静态 SVG 用户代理，MIT，约 700 KB，
+            无传递依赖（对比 Batik 会拖进整套 XMLGraphics 与 XML 解析器，十几 MB）。
+            只用它把 SVG 画进 BufferedImage，不引 JavaFX 模块、不引日志适配模块。
+            默认不展开 XML 实体，天然避开外部实体（XXE）风险。
+        -->
+        <dependency>
+            <groupId>com.github.weisj</groupId>
+            <artifactId>jsvg</artifactId>
+            <version>${jsvg.version}</version>
         </dependency>
         <!-- RapidOCR 内部用 slf4j 打日志；不引实现时它自动降级为空实现，界面不受影响 -->
         <dependency>

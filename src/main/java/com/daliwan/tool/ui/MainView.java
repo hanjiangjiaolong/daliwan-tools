@@ -94,6 +94,8 @@ public class MainView extends BorderPane {
     private static final String SHELL_AVIF_OPTION = "shell.avif";
     /** 设置页里「CSV 转换右键菜单」开关的标识。 */
     private static final String SHELL_CSV_OPTION = "shell.csv";
+    /** 设置页里「SVG 转 ICO 右键菜单」开关的标识。 */
+    private static final String SHELL_SVG_OPTION = "shell.svg";
 
     /** 设置页里「Win11 经典右键菜单」开关的标识。 */
     private static final String WIN11_MENU_OPTION = "win11.classic";
@@ -230,6 +232,17 @@ public class MainView extends BorderPane {
                 },
                 verbs -> {
                     settings.setShellCsvVerbs(verbs);
+                    saveQuietly();
+                });
+        restoreGroup(settings.shellSvgMenu(), ContextMenuIntegration.SVG_ACTIONS,
+                settings.shellSvgCommand(), settings.shellSvgVerbs(),
+                ContextMenuIntegration.SVG_ACTIONS.get(0),
+                command -> {
+                    settings.setShellSvgCommand(command);
+                    saveQuietly();
+                },
+                verbs -> {
+                    settings.setShellSvgVerbs(verbs);
                     saveQuietly();
                 });
     }
@@ -667,7 +680,16 @@ public class MainView extends BorderPane {
                         + win11Hint
                 : devNote;
 
-        List<SettingsPane.Option> options = new ArrayList<>(6);
+        String svgNote = supported
+                ? "同样只写当前用户注册表；.svg / .svgz 上只有一个动作，平铺成「"
+                        + ContextMenuIntegration.flatMenuText(
+                                ContextMenuIntegration.SVG_ACTIONS.get(0))
+                        + "」。产出的 ICO 自带 16 / 24 / 32 / 48 / 64 / 128 / 256 七档尺寸，"
+                        + "系统按场景自己挑，不用选大小；非正方形的 SVG 会等比居中留透明边，不拉扁"
+                        + win11Hint
+                : devNote;
+
+        List<SettingsPane.Option> options = new ArrayList<>(7);
         options.add(new SettingsPane.Option(SHELL_PDF_OPTION, "系统集成",
                 "右键菜单：转 PDF",
                 "在 Word / Excel / PPT、图片上点右键，直接生成 PDF",
@@ -684,6 +706,10 @@ public class MainView extends BorderPane {
                 "右键菜单：CSV 转换",
                 "在 .csv 文件上点右键，转成 Excel 或 PDF",
                 settings.shellCsvMenu(), supported, csvNote));
+        options.add(new SettingsPane.Option(SHELL_SVG_OPTION, "系统集成",
+                "右键菜单：SVG 转 ICO",
+                "在 .svg / .svgz 上点右键，生成一份含七档尺寸的 Windows 图标",
+                settings.shellSvgMenu(), supported, svgNote));
         options.add(new SettingsPane.Option(WIN11_MENU_OPTION, "系统集成",
                 "Win11：换回经典右键菜单",
                 "让本软件的菜单项直接显示在第一层，代价是把整个系统换回 Win10 的长菜单",
@@ -720,6 +746,11 @@ public class MainView extends BorderPane {
                     settingsPane.optionSnapshot().get(SHELL_CSV_OPTION));
             boolean csvChanged = csvWanted != settings.shellCsvMenu();
             settings.setShellCsvMenu(csvWanted);
+
+            boolean svgWanted = Boolean.TRUE.equals(
+                    settingsPane.optionSnapshot().get(SHELL_SVG_OPTION));
+            boolean svgChanged = svgWanted != settings.shellSvgMenu();
+            settings.setShellSvgMenu(svgWanted);
 
             boolean win11Wanted = Boolean.TRUE.equals(
                     settingsPane.optionSnapshot().get(WIN11_MENU_OPTION));
@@ -787,6 +818,22 @@ public class MainView extends BorderPane {
                         },
                         value -> {
                             settings.setShellCsvMenu(value);
+                            saveQuietly();
+                        });
+            }
+            if (svgChanged) {
+                applyShellMenu(ContextMenuIntegration.SVG_ACTIONS,
+                        ContextMenuIntegration.SVG_ACTIONS.get(0), svgWanted,
+                        command -> {
+                            settings.setShellSvgCommand(command);
+                            saveQuietly();
+                        },
+                        verbs -> {
+                            settings.setShellSvgVerbs(verbs);
+                            saveQuietly();
+                        },
+                        value -> {
+                            settings.setShellSvgMenu(value);
                             saveQuietly();
                         });
             }

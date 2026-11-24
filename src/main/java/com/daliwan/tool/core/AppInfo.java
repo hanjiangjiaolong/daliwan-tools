@@ -45,6 +45,7 @@ public final class AppInfo {
             new Credit("RapidOCR", "图片与截图 OCR 识别", "宽松开源许可"),
             new Credit("libavif / libdav1d（AVIF ImageIO reader）", "AVIF 图片解码",
                     "LGPL-3.0 / BSD-2-Clause"),
+            new Credit("jsvg", "SVG 渲染（转 ICO）", "MIT"),
             new Credit("JavaFX / OpenJDK 运行时", "界面与运行环境",
                     "GPL-2.0 with Classpath Exception"));
 

@@ -48,6 +48,9 @@ JSON
     libdav1d（BSD-2-Clause，licenses/libdav1d-BSD.txt）的 Windows x64 动态库
   RapidOCR（io.github.mymonstercat:rapidocr，底层为 RapidAI / PaddleOCR 模型）
     Apache-2.0
+  jsvg 2.2.0（com.github.weisj:jsvg）
+    MIT License — Copyright (c) 2021-2024 Jannis Weis
+    （全文见 licenses/jsvg-MIT.txt；用于把 SVG 渲染成位图后生成 ICO）
 
 SQL 格式化
   sql-formatter（com.github.vertical-blank:sql-formatter）

@@ -2,6 +2,7 @@ package com.daliwan.tool.core.shell;
 
 import com.daliwan.tool.core.AvifConverter;
 import com.daliwan.tool.core.cli.CsvCommand;
+import com.daliwan.tool.core.cli.SvgCommand;
 import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.doc.PdfToOfficeConverter;
@@ -31,8 +32,9 @@ import java.util.concurrent.TimeUnit;
  * <p>菜单是**两级**的：不管什么文件类型，右键里只出现一个「{@value #MENU_TITLE}」入口，
  * 展开后才是具体动作——PDF 上五项（转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片），
  * AVIF 上两项（转 JPG / 转 PNG），CSV 上两项（转 Excel / 转 PDF），Office 文件上一项
- * （转 PDF），图片文件上也一项（图片转 PDF）。一个类型能转的格式越多，越不该把它们
- * 平铺在右键上；只有一个动作的类型则直接平铺成「大力丸 · 转 PDF」。
+ * （转 PDF），图片文件上也一项（图片转 PDF），SVG 上一项（转 ICO）。一个类型能转的
+ * 格式越多，越不该把它们平铺在右键上；只有一个动作的类型则直接平铺成
+ * 「大力丸 · 转 PDF」这样的单项。
  *
  * <p>级联菜单走 {@code SubCommands} 这一种写法：父键的 {@code SubCommands} 置空串，
  * 具体动作放在父键自己的 {@code Shell} 子键下——全部落在 HKCU 内，不需要管理员权限，
@@ -100,6 +102,16 @@ public final class ContextMenuIntegration {
                     CsvCommand.PDF_FLAG, CsvCommand.extensions()));
 
     /**
+     * SVG → ICO：一个动作，平铺成「大力丸 · 转 ICO」。
+     *
+     * <p>一份 ICO 里已经打包了 16 ~ 256 七档尺寸，用户不需要选，
+     * 所以没有第二项可挂；{@link #usesCascade} 会判定为单动作平铺。
+     */
+    public static final List<MenuVerb> SVG_ACTIONS = List.of(
+            new MenuVerb("DaliwanSvgToIco", "转 ICO",
+                    SvgCommand.FLAG, SvgCommand.extensions()));
+
+    /**
      * 「转 PDF」那一组：Office 文件一个平铺项、图片一个平铺项。
      *
      * <p>两类文件的扩展名不重叠，各占各的键，互不干扰；共用一个开关是因为
@@ -148,6 +160,7 @@ public final class ContextMenuIntegration {
         all.add(IMAGE_TO_PDF);
         all.addAll(AVIF_ACTIONS);
         all.addAll(CSV_ACTIONS);
+        all.addAll(SVG_ACTIONS);
         ALL = List.copyOf(all);
     }
 

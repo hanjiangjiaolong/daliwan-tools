@@ -327,8 +327,29 @@ class ContextMenuIntegrationTest {
             assertFalse(verb.menuText().contains("大力丸"), "二级菜单名不该重复一级名字：" + verb.menuText());
         }
         assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 图片转 PDF"
-                        + " / 转 JPG / 转 PNG / 转 Excel / 转 PDF",
+                        + " / 转 JPG / 转 PNG / 转 Excel / 转 PDF / 转 ICO",
                 ContextMenuIntegration.submenuSummary(ContextMenuIntegration.ALL));
+    }
+
+    @Test
+    @DisplayName("SVG 只有一个动作，右键平铺成「大力丸 · 转 ICO」")
+    void svgIconIsFlat() {
+        assertEquals(1, ContextMenuIntegration.SVG_ACTIONS.size());
+        assertEquals(List.of(".svg", ".svgz"),
+                ContextMenuIntegration.SVG_ACTIONS.get(0).extensions());
+        assertFalse(ContextMenuIntegration.usesCascade(".svg",
+                ContextMenuIntegration.SVG_ACTIONS), "单动作不收二级");
+
+        String script = ContextMenuIntegration.installScript(
+                ContextMenuIntegration.SVG_ACTIONS, PREFIX, ICON, true);
+        assertTrue(script.contains("SystemFileAssociations\\$ext\\shell\\DaliwanSvgToIco"));
+        assertTrue(script.contains("'大力丸 · 转 ICO'"));
+        assertTrue(script.contains(PREFIX + " --svg-to-ico \"%1\""));
+        assertTrue(script.contains("'.svg'"));
+        assertTrue(script.contains("'.svgz'"));
+        assertFalse(script.contains("'SubCommands'"), "只有一项时不需要子菜单标记");
+        assertFalse(script.contains("$old = @('DaliwanSvgToIco'"),
+                "平铺形态下自己的键不能被当成旧键删掉");
     }
 
     @Test

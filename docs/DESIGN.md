@@ -50,6 +50,7 @@ daliwan_tool/
     │   │   │   ├── ImageMetaService.java  图片元数据（EXIF / GPS / 尺寸）
     │   │   │   ├── ImageMetaStripper.java 去除元信息（JPEG/PNG/WebP/GIF 结构剪裁 + 重编码兜底）
     │   │   │   ├── AvifConverter.java     AVIF → JPG / PNG（ImageIO + libavif 原生 reader）
+    │   │   │   ├── SvgToIcoConverter.java  SVG → ICO（jsvg 渲染七档尺寸 + 自写 ICO 容器）
     │   │   │   ├── OcrService.java        内置 RapidOCR（PP-OCRv4）识别
     │   │   │   ├── OcrException.java      OCR 异常
     │   │   │   ├── ToolSettings.java      界面偏好（导航隐藏项 / 主题 / 右键菜单）持久化
@@ -67,6 +68,7 @@ daliwan_tool/
     │   │   │   │   ├── PdfImageCommand.java    解析 --to-image（PDF → 逐页 PNG）
     │   │   │   │   ├── ImagePdfCommand.java    解析 --image-to-pdf（图片 → 一份 PDF）
     │   │   │   │   ├── AvifCommand.java        解析 --avif-to-jpg / --avif-to-png
+    │   │   │   │   ├── SvgCommand.java         解析 --svg-to-ico
     │   │   │   │   └── PdfResultDialog.java    右下角结果卡片（Swing 自绘，不拉 JavaFX）
     │   │   │   ├── ipc/
     │   │   │   │   └── InstanceBridge.java     本地套接字：请求（开关 + 文件）并到已开实例
@@ -103,6 +105,8 @@ daliwan_tool/
     │   │   └── util/
     │   │       ├── ByteSizes.java         字节数的人类可读表示
     │   │       ├── ClipboardUtil.java     剪贴板封装
+    │   │       ├── PngEncoder.java        极简 PNG 编码器（二维码 / ICO 条目共用）
+    │   │       ├── IcoEncoder.java        ICO 容器（6 字节头 + 16 字节/项目录 + PNG 数据）
     │   │       └── SystemTheme.java       系统明暗配色探测（结果缓存到 theme.cache）
     │   └── resources/
     │       ├── com/daliwan/tool/styles/
@@ -231,6 +235,7 @@ CSV 是文本格式，中文 Excel 打开会连踩三个坑：无 BOM 乱码（�
 - OCR 用**内置的 RapidOCR**（PP-OCRv4 + ONNX Runtime，模型与动态库随程序分发，用户不需要另装任何东西）。两个使用上的约束：一是首次识别要把约 28 MB 模型解压到系统临时目录，比后续慢几百毫秒（进页面时会后台预热，把这段等待挪到看图的时候）；二是 RapidOCR 一个 JVM 进程内只允许一种引擎与模型，首次调用后即固定，所以固定用 V4、不提供运行时切换。另外它的字典以中英文为主，日文 / 韩文等只能识别其中的汉字与拉丁部分。
 - Office ⇄ PDF 走**内嵌的 Stirling Office Convert**（MIT）：`stirling-office-convert-topdf` 管 Office → PDF，同项目的 `stirling-office-convert`（core）管 PDF → Office（DOCX / XLSX / PPTX / TXT），两者共用 PDFBox + POI，无水印、无评估弹窗、无授权文件。它按 Java 25 编译，整个项目的 `maven.compiler.release` 也跟着提到 25，打包脚本会优先找 JDK 25 并喂给 Maven。联动注意：Stirling 0.2.2 要求 PDFBox 3.0.8（它调用了 `TrueTypeFont.setEnableGsub`，3.0.2 上直接 `NoSuchMethodError`），pom 里 PDFBox 版本必须跟随。引擎不支持 WPS 私有格式，`.wps` 已从可转换列表移除。PDF 拆分合并与图片转 PDF 不依赖外部程序。
 - **AVIF 解码靠原生库，且要替上游擦一次屁股**：JDK 的 ImageIO 不认 AVIF（AV1 编码，纯 Java 没有可用解码器），只有 `avif-imageio-native-reader`（libavif + libdav1d 的 JNI 包装，LGPL-3.0，原生库本身 BSD）能用——注意它把 libavif 的**本地库按平台**放在 `META-INF/native/<arch>/`，四个平台 17 MB，本产品只有 Windows 版，shade 时用 filter 只留 `amd64/*.dll`。更麻烦的是 0.1.0 对**带 alpha 的图**有 bug：解出来的四通道整体错开一位（读到的是 `A,R,G,B`），不透明的图正常；`AvifConverter.restoreAlphaChannels` 按这个固定错位转回来，上游发新版后删掉即可。这类「包装层有 bug」没法靠换 API 绕过（reader 只有这一条路径），只能测出来再兜。
+- **SVG → ICO 只加了一个 780 KB 的库，容器与编码全是自己写的**：纯 Java 的 SVG 渲染器里 Batik 最全，但会拖进整个 XMLGraphics 家族与 XML 解析器（十几 MB），对卡着 100 MB 分发红线的绿色版不划算；选 jsvg 2.2.0（MIT、零传递依赖、静态 user agent）。选它之前用探针实测过一个关键点：`SVGDocument.render(null, g, new ViewBox(0,0,size,size))` 会把 SVG 按自身 `preserveAspectRatio` 默认值（`xMidYMid meet`）**等比缩放并居中**，非正方形图标四周自动留透明边——所以不需要自己算 fit 矩形，也就不存在拉扁的风险。ICO 容器只有「6 字节头 + 每项 16 字节目录」，图像数据从 Vista 起允许直接塞 PNG，复用现成的 `PngEncoder` 一百行就够，比引 imageio-ico 插件干净；宽高是 `BYTE`，256 按规范写 0。安全上用 `ResourcePolicy.DENY_EXTERNAL`（允许文档内 `#id` 与内嵌 `data:`，拒绝绝对 URL / 任意文件路径），配合 jsvg 默认不展开 XML 实体、不支持脚本。代价是 jsvg 不支持 `foreignObject` / 脚本 / `font-face`，复杂设计稿可能缺元素，且 PNG 条目的 ICO 在 XP 上不认。
 - JSON 树视图节点上限 20 万个；超过 3000 个节点时「展开全部」只展开三层。
 - 去除元信息对 JPEG / PNG / WebP / GIF 是无损剪裁，对 BMP / TIFF 退回重编码（画质与体积都可能变化）；HEIC / RAW 等需要专门解码器的格式暂不支持，会明确提示先转成 JPEG 或 PNG。结构异常、剪不动的文件同样走重编码兜底，不会把原图改坏。
 - **拖放全程不碰 `getDragboard()`，只在放下那一刻读一次文件列表**：`hasFiles()` 看着像读个布尔值，实际要穿过 JNI 调 Windows 的 `IDataObject::EnumFormatEtc`——拖拽源程序（资源管理器、浏览器、聊天工具）得把数据对象上挂的每一种格式都准备好才能枚举完，拖图片时还会临时拉起缩略图 / 属性处理器这类 Shell 扩展，一次几百毫秒到几秒不等，且**同步阻塞在界面线程上**。`DRAG_OVER` 每秒几十次、`DRAG_ENTERED` 还会随指针穿过子节点反复触发，只要在其中任何一个里问一句 `hasFiles()`，界面就一卡一卡甚至彻底冻住——表现就是「文件刚进窗口就死了」。所有页面统一走 `UiKit.installFileDrop()`：悬停阶段只 `acceptTransferModes`（不跨进程），内容是不是文件等 `DRAG_DROPPED` 再看，不是文件就 `setDropCompleted(false)`。另外高亮状态用场景坐标判断是否真的离开投放区，避免在子节点之间移动时样式反复重算。每次拖拽结束会在 `~/.daliwan/dnd.log` 追加一行：**界面最大间隔**是相邻两次 `DRAG_OVER` 的最大间隔，直接反映界面线程被堵了多久（正常个位数毫秒），排障时先看它。

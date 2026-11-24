@@ -45,6 +45,9 @@ public final class ToolSettings {
     private static final String SHELL_CSV_KEY = "shell.csv.menu";
     private static final String SHELL_CSV_COMMAND_KEY = "shell.csv.menu.command";
     private static final String SHELL_CSV_VERBS_KEY = "shell.csv.menu.verbs";
+    private static final String SHELL_SVG_KEY = "shell.svg.menu";
+    private static final String SHELL_SVG_COMMAND_KEY = "shell.svg.menu.command";
+    private static final String SHELL_SVG_VERBS_KEY = "shell.svg.menu.verbs";
     private static final String WIN11_CLASSIC_KEY = "shell.win11.classic";
     private static final String WINDOW_WIDTH_KEY = "window.width";
     private static final String WINDOW_HEIGHT_KEY = "window.height";
@@ -84,6 +87,12 @@ public final class ToolSettings {
     private String shellCsvCommand = "";
     /** CSV 那一组上次写入的菜单项清单，增减一项就要补装。 */
     private String shellCsvVerbs = "";
+    /** 是否已在 SVG 文件上注册「转 ICO」。 */
+    private boolean shellSvgMenu;
+    /** SVG 那一组菜单上次写入的命令行，同样用于路径变化检测。 */
+    private String shellSvgCommand = "";
+    /** SVG 那一组上次写入的菜单项清单，增减一项就要补装。 */
+    private String shellSvgVerbs = "";
     /** 是否把 Win11 的右键菜单换回经典样式，让第三方菜单项直接显示。 */
     private boolean win11ClassicMenu;
     /** 上次退出时的窗口宽度（未最大化的普通态），0 表示还没记过——首次启动走默认比例。 */
@@ -156,6 +165,10 @@ public final class ToolSettings {
                 properties.getProperty(SHELL_CSV_KEY, "false").trim());
         settings.shellCsvCommand = properties.getProperty(SHELL_CSV_COMMAND_KEY, "").trim();
         settings.shellCsvVerbs = properties.getProperty(SHELL_CSV_VERBS_KEY, "").trim();
+        settings.shellSvgMenu = "true".equalsIgnoreCase(
+                properties.getProperty(SHELL_SVG_KEY, "false").trim());
+        settings.shellSvgCommand = properties.getProperty(SHELL_SVG_COMMAND_KEY, "").trim();
+        settings.shellSvgVerbs = properties.getProperty(SHELL_SVG_VERBS_KEY, "").trim();
         settings.win11ClassicMenu = "true".equalsIgnoreCase(
                 properties.getProperty(WIN11_CLASSIC_KEY, "false").trim());
         settings.windowWidth = parseSize(properties.getProperty(WINDOW_WIDTH_KEY));
@@ -327,6 +340,34 @@ public final class ToolSettings {
         this.shellCsvVerbs = verbs == null ? "" : verbs;
     }
 
+    /** 是否已把「SVG 转 ICO」写进右键菜单。 */
+    public boolean shellSvgMenu() {
+        return shellSvgMenu;
+    }
+
+    /** 记录 SVG 那一组右键菜单开关；真正的注册表写入由界面层负责。 */
+    public void setShellSvgMenu(boolean enabled) {
+        this.shellSvgMenu = enabled;
+    }
+
+    /** SVG 那组菜单最后一次成功写入的命令行，空串表示没有记录。 */
+    public String shellSvgCommand() {
+        return shellSvgCommand;
+    }
+
+    public void setShellSvgCommand(String command) {
+        this.shellSvgCommand = command == null ? "" : command;
+    }
+
+    /** SVG 那组菜单最后一次写入的菜单项清单（逗号分隔的键名）。 */
+    public String shellSvgVerbs() {
+        return shellSvgVerbs;
+    }
+
+    public void setShellSvgVerbs(String verbs) {
+        this.shellSvgVerbs = verbs == null ? "" : verbs;
+    }
+
     /** 是否已把 Win11 的新版右键菜单换回经典样式。 */
     public boolean win11ClassicMenu() {
         return win11ClassicMenu;
@@ -398,6 +439,9 @@ public final class ToolSettings {
         properties.setProperty(SHELL_CSV_KEY, Boolean.toString(shellCsvMenu));
         properties.setProperty(SHELL_CSV_COMMAND_KEY, shellCsvCommand);
         properties.setProperty(SHELL_CSV_VERBS_KEY, shellCsvVerbs);
+        properties.setProperty(SHELL_SVG_KEY, Boolean.toString(shellSvgMenu));
+        properties.setProperty(SHELL_SVG_COMMAND_KEY, shellSvgCommand);
+        properties.setProperty(SHELL_SVG_VERBS_KEY, shellSvgVerbs);
         properties.setProperty(WIN11_CLASSIC_KEY, Boolean.toString(win11ClassicMenu));
         if (windowWidth > 0 && windowHeight > 0) {
             properties.setProperty(WINDOW_WIDTH_KEY, Double.toString(windowWidth));
