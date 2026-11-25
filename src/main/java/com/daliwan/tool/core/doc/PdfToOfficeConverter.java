@@ -4,7 +4,6 @@ import com.daliwan.tool.util.FileNames;
 import stirling.software.officeconvert.PdfToDocx;
 import stirling.software.officeconvert.PdfToPptx;
 import stirling.software.officeconvert.PdfToText;
-import stirling.software.officeconvert.PdfToXlsx;
 
 import java.nio.file.Path;
 import java.util.Locale;
@@ -19,6 +18,10 @@ import java.util.Locale;
  * <p>能还原的是「内容」而不是「版式的像素级复刻」：段落、标题、列表、表格、
  * 页眉页脚会变成真的 Word 元素，但复杂排版（多栏混排、艺术字、手写批注）
  * 只能退化成近似结果。这点必须在界面上说清楚，不能让用户以为和 PDF 一模一样。
+ *
+ * <p>转 Excel 是唯一不走 {@code PdfToXlsx} 直通的一项：报价单、合同爱在背景上铺
+ * 「京东报价单」这类大字水印，它们有文本层，会被表格识别当成正文，一个格子一个字
+ * 把数据行撑碎。所以改由 {@link XlsxRebuilder} 接手，先剥水印再交给同一套引擎。
  *
  * <p>上游按 <b>Java 25</b> 编译发布，{@link #isAvailable()} 在本机运行时不够新时
  * 返回 false，调用方据此提示而不是抛一串 ClassNotFoundException。
@@ -124,7 +127,8 @@ public final class PdfToOfficeConverter {
         try {
             switch (target) {
                 case WORD -> PdfToDocx.convert(pdf, output, PdfToDocx.Options.defaults());
-                case EXCEL -> PdfToXlsx.convert(pdf, output, PdfToXlsx.Options.defaults());
+                // Excel 走自己的重建器：先剥水印再交给引擎，否则背景大字会把表格撑碎。
+                case EXCEL -> XlsxRebuilder.convert(pdf, output, XlsxRebuilder.Settings.defaults());
                 case SLIDES -> PdfToPptx.convert(pdf, output, PdfToPptx.Options.defaults());
                 case TEXT -> PdfToText.convert(pdf, output, PdfToDocx.Options.defaults());
             }

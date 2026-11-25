@@ -68,7 +68,7 @@ java -jar target/daliwan_tool.jar
 | 开关 | 出现在哪些文件上 | 右键里长什么样 | 结果 |
 | --- | --- | --- | --- |
 | 转 PDF | 15 种 Office 后缀（`.csv` 除外，归 CSV 组）+ `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | Office 上是「大力丸 · 转 PDF」、图片上是「大力丸 · 图片转 PDF」（各平铺一项） | 源文件旁生成同名 PDF；图片多选时合成一份 `图片合集.pdf`，按选择顺序一页一张 |
-| PDF 转 Office / 图片 | `.pdf` | 「大力丸 ▸」展开出 5 项 | 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片（一页一张 PNG：单页放同目录，多页收进同名文件夹） |
+| PDF 转 Office / 图片 | `.pdf` | 「大力丸 ▸」展开出 5 项 | 转 Word / 转 Excel（自动滤掉报价单式的背景水印，整篇一张表、跨页续表）/ 转 PPT / 提取文本 / 转图片（一页一张 PNG：单页放同目录，多页收进同名文件夹） |
 | AVIF 转图片 | `.avif` | 「大力丸 ▸」展开出 2 项 | 转 JPG / 转 PNG（同目录同名，JPG 透明区域铺白底，PNG 保留透明） |
 | CSV 转换 | `.csv` | 「大力丸 ▸」展开出 2 项 | 转 Excel（自动认 UTF-8 / GBK 编码，长编号不被科学计数法吃掉）/ 转 PDF（表头灰底加粗、自动列宽、折行、分页重复表头） |
 | SVG 转 ICO | `.svg` `.svgz` | 「大力丸 · 转 ICO」（平铺一项） | 生成一份含 16 / 24 / 32 / 48 / 64 / 128 / 256 七档尺寸的 Windows 图标，非正方形 SVG 等比居中留透明边，不拉扁 |
@@ -92,7 +92,7 @@ java -jar target/daliwan_tool.jar
 | PPT 系 `.ppt` `.pptx` `.pptm` `.pps` `.ppsx` `.odp` | PDF | 同上 |
 | 图片 `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | PDF（单张同名；多选合成 `图片合集.pdf`） | 右键「大力丸 · 图片转 PDF」 |
 | `.pdf` | Word `.docx` | 右键「大力丸 ▸ 转 Word」 |
-| `.pdf` | Excel `.xlsx` | 右键「大力丸 ▸ 转 Excel」 |
+| `.pdf` | Excel `.xlsx`（自动滤掉背景水印，整篇一张表、跨页续表） | 右键「大力丸 ▸ 转 Excel」 |
 | `.pdf` | PPT `.pptx` | 右键「大力丸 ▸ 转 PPT」 |
 | `.pdf` | 纯文本 `.txt` | 右键「大力丸 ▸ 提取文本」 |
 | `.pdf` | PNG（一页一张） | 右键「大力丸 ▸ 转图片」 |
