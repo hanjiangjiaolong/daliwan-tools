@@ -17,6 +17,7 @@ public final class XlsxRebuild {
         System.out.println("页数=" + outcome.pages()
                 + " 水印字号=" + outcome.watermarkSizes()
                 + " 剔除字符=" + outcome.removedChars() + "/" + outcome.totalChars()
+                + " 合并折行=" + outcome.mergedRows()
                 + " 耗时=" + ms + "ms"
                 + " 大小=" + Files.size(out) + "B");
     }
