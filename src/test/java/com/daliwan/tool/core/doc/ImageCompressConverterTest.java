@@ -76,11 +76,11 @@ class ImageCompressConverterTest {
     @Test
     @DisplayName("带真透明的 PNG：仍输出 PNG，透明通道保留")
     void keepsTransparency(@TempDir Path dir) throws Exception {
-        BufferedImage image = new BufferedImage(5000, 400, BufferedImage.TYPE_INT_ARGB);
-        Random random = new Random(11);
-        for (int y = 0; y < 400; y++) {
+        // 普通比例（非长条）的半透明大图：缩到 4096 后体积降，且必须仍是 PNG、保透明
+        BufferedImage image = new BufferedImage(5000, 3500, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 3500; y++) {
             for (int x = 0; x < 5000; x++) {
-                image.setRGB(x, y, (120 << 24) | (random.nextInt(0x1000000)));
+                image.setRGB(x, y, (120 << 24) | ((x * 255 / 5000) << 16) | ((y * 255 / 3500) << 8) | 128);
             }
         }
         Path source = dir.resolve("透明.png");
@@ -96,15 +96,29 @@ class ImageCompressConverterTest {
     }
 
     @Test
-    @DisplayName("超大图：最长边缩到 4096")
+    @DisplayName("普通超大图：最长边缩到 4096")
     void shrinksOversized(@TempDir Path dir) throws Exception {
-        Path source = writeJpeg(dir, "全景.jpg", 6000, 300, 1.0f);
+        Path source = writeJpeg(dir, "大图.jpg", 5000, 3000, 1.0f);
 
         ImageCompressConverter.Result result = ImageCompressConverter.convert(source);
 
         assertTrue(result.compressed());
         BufferedImage out = ImageIO.read(result.output().toFile());
         assertEquals(4096, out.getWidth());
+        assertEquals(2458, out.getHeight()); // 3000 × 4096 / 5000 ≈ 2458
+    }
+
+    @Test
+    @DisplayName("长图（极端长条）不缩尺寸，只做质量压缩")
+    void keepsLongImageSize(@TempDir Path dir) throws Exception {
+        Path source = writeJpeg(dir, "长图.jpg", 800, 6000, 1.0f);
+
+        ImageCompressConverter.Result result = ImageCompressConverter.convert(source);
+
+        assertTrue(result.compressed(), "长图应只靠质量压缩变小");
+        BufferedImage out = ImageIO.read(result.output().toFile());
+        assertEquals(800, out.getWidth(), "长图宽度不能缩");
+        assertEquals(6000, out.getHeight(), "长图高度不能缩");
     }
 
     @Test

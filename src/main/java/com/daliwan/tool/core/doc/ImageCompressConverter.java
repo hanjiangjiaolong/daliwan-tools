@@ -127,13 +127,16 @@ public final class ImageCompressConverter {
         image = limitSide(image, MAX_SIDE);
 
         boolean transparent = hasTransparency(image);
-        String extension = transparent ? ".png" : ".jpg";
+        // JPEG 宽高上限 65535，超了就退回 PNG（长图可能很高）
+        boolean tooLargeForJpeg = image.getWidth() > 65535 || image.getHeight() > 65535;
+        boolean usePng = transparent || tooLargeForJpeg;
+        String extension = usePng ? ".png" : ".jpg";
         Path parent = source.toAbsolutePath().getParent();
         String base = FileNames.baseName(source.getFileName().toString());
         Path target = FileNames.uniqueTarget(parent, base + "-压缩" + extension);
 
         try {
-            if (transparent) {
+            if (usePng) {
                 writePng(image, target);
             } else {
                 writeJpeg(image, target);
@@ -150,15 +153,25 @@ public final class ImageCompressConverter {
         }
     }
 
-    /** 最长边超过上限时等比缩小；否则原样返回。 */
+    /**
+     * 最长边超过上限时缩小；但极端长条图（长图 / 全景 / 长截图）<b>不缩</b>。
+     *
+     * <p>长图按「最长边 4096」缩会把短边一起压成几十像素（992×23851 → 170×4096），
+     * 直接糊成一条什么也看不清。这类图只做质量压缩、保持尺寸。
+     */
     private static BufferedImage limitSide(BufferedImage source, int maxSide) {
         int width = source.getWidth();
         int height = source.getHeight();
-        int side = Math.max(width, height);
-        if (side <= maxSide) {
+        int longer = Math.max(width, height);
+        int shorter = Math.min(width, height);
+        if (longer <= maxSide) {
             return source;
         }
-        double factor = maxSide / (double) side;
+        // 纵横比超过 3:1 视为长条，缩了只会毁掉内容，保持原尺寸
+        if (shorter * 3L < longer) {
+            return source;
+        }
+        double factor = maxSide / (double) longer;
         int targetWidth = Math.max(1, (int) Math.round(width * factor));
         int targetHeight = Math.max(1, (int) Math.round(height * factor));
         int type = source.getType() == BufferedImage.TYPE_CUSTOM
