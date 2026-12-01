@@ -163,6 +163,20 @@ class PdfToImageConverterTest {
     }
 
     @Test
+    @DisplayName("转长图：十几页也能拼成一张，高度约等于各页之和")
+    void longImageHandlesManyPages(@TempDir Path dir) throws Exception {
+        Path many = createPdf(dir, "多页.pdf", 12);
+        Path single = createPdf(dir, "一张.pdf", 1);
+
+        int[] one = pngSize(PdfToImageConverter.convert(single, 120).images().get(0));
+        int[] stacked = pngSize(PdfToImageConverter.convertLong(many, 120));
+
+        assertTrue(Math.abs(stacked[0] - one[0]) <= 3, "长图宽应等于单页宽");
+        assertEquals(12.0, (double) stacked[1] / one[1], 0.03,
+                "十二页拼接后高度应约为单页的十二倍");
+    }
+
+    @Test
     @DisplayName("转长图：单页时就是这张图本身，落在 PDF 同目录")
     void longImageOfSinglePage(@TempDir Path dir) throws Exception {
         Path pdf = createPdf(dir, "单页.pdf", 1);

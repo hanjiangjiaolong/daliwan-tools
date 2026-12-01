@@ -53,13 +53,14 @@ public final class PdfToImageConverter {
     public static final int LONG_DEFAULT_DPI = 120;
 
     /**
-     * 长图的像素预算（宽 × 高）。拼接要在内存里先开一张整图，几十页 A4 按 150 DPI
-     * 一算就是几亿像素、上 GB 的 int 数组，必然 OOM。超过预算就自动降 DPI。
+     * 长图允许的最大高度（像素）。拼接改成逐行流式写盘后，内存不再随页数增长；
+     * 但一张几十万像素高的图大多数看图软件和浏览器根本打不开，所以按高度留个上限：
+     * 超出先降 DPI，降到 {@link #LONG_MIN_DPI} 仍超才提示分批。
      */
-    private static final long LONG_PIXEL_BUDGET = 40_000_000L;
+    private static final int LONG_MAX_HEIGHT = 60_000;
 
-    /** 长图最低分辨率：再低就看不清了，宁可报错让用户分批转。 */
-    private static final int LONG_MIN_DPI = 60;
+    /** 长图最低分辨率：再低就看不清了。 */
+    private static final int LONG_MIN_DPI = 40;
 
     /** 分辨率下限与上限：低于 36 看不清，高于 600 一页就是几十 MB。 */
     private static final int MIN_DPI = 36;
@@ -185,40 +186,23 @@ public final class PdfToImageConverter {
             if (pages == 0) {
                 throw new ConversionException("这份 PDF 里没有页面");
             }
-            int effectiveDpi = fitDpi(document, pages, dpi);
+            int effectiveDpi = fitDpiForHeight(document, pages, dpi);
             int[] widths = new int[pages];
             int[] heights = new int[pages];
-            long totalHeight = 0;
+            int[] startY = new int[pages];
+            int totalHeight = 0;
             int maxWidth = 0;
             for (int index = 0; index < pages; index++) {
                 Size size = pixelSize(document.getPage(index), effectiveDpi);
                 widths[index] = size.width();
                 heights[index] = size.height();
-                maxWidth = Math.max(maxWidth, size.width());
+                startY[index] = totalHeight;
                 totalHeight += size.height();
+                maxWidth = Math.max(maxWidth, size.width());
             }
-            if (totalHeight > Integer.MAX_VALUE) {
-                throw new ConversionException("这份 PDF 的页数太多，拼成的长图超出图片尺寸上限");
-            }
-
-            BufferedImage canvas = new BufferedImage(maxWidth, (int) totalHeight, BufferedImage.TYPE_INT_RGB);
-            Graphics2D graphics = canvas.createGraphics();
-            graphics.setColor(Color.WHITE);
-            graphics.fillRect(0, 0, maxWidth, (int) totalHeight);
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            PDFRenderer renderer = new PDFRenderer(document);
-            int y = 0;
-            for (int index = 0; index < pages; index++) {
-                BufferedImage page = renderer.renderImageWithDPI(index, effectiveDpi, ImageType.RGB);
-                int x = (maxWidth - widths[index]) / 2;
-                graphics.drawImage(page, x, y, widths[index], heights[index], null);
-                y += heights[index];
-            }
-            graphics.dispose();
 
             Path target = FileNames.uniqueTarget(parent, base + "-长图.png");
-            writePng(canvas, target);
+            writeLongImage(document, target, effectiveDpi, widths, heights, startY, maxWidth, totalHeight);
             return target;
         } catch (ConversionException alreadyReported) {
             throw alreadyReported;
@@ -227,25 +211,78 @@ public final class PdfToImageConverter {
         }
     }
 
-    /** 在像素预算内能接受的最大 DPI；连最低 DPI 都放不下就报错，不硬拼。 */
-    private static int fitDpi(PDDocument document, int pages, int requestedDpi)
+    /** 在「总高度上限」内能接受的最大 DPI；连最低 DPI 都放不下才报错。 */
+    private static int fitDpiForHeight(PDDocument document, int pages, int requestedDpi)
             throws IOException, ConversionException {
         int dpi = requestedDpi;
         while (dpi >= LONG_MIN_DPI) {
             long totalHeight = 0;
-            int maxWidth = 0;
             for (int index = 0; index < pages; index++) {
-                Size size = pixelSize(document.getPage(index), dpi);
-                maxWidth = Math.max(maxWidth, size.width());
-                totalHeight += size.height();
+                totalHeight += pixelSize(document.getPage(index), dpi).height();
             }
-            if (maxWidth * totalHeight <= LONG_PIXEL_BUDGET) {
+            if (totalHeight <= LONG_MAX_HEIGHT) {
                 return dpi;
             }
             dpi = (int) Math.floor(dpi * 0.85);
         }
-        throw new ConversionException("页数过多：按 " + LONG_MIN_DPI + " DPI 拼成一张长图也会超过 "
-                + (LONG_PIXEL_BUDGET / 1_000_000) + " 兆像素，请分批转换");
+        long totalHeight = 0;
+        for (int index = 0; index < pages; index++) {
+            totalHeight += pixelSize(document.getPage(index), LONG_MIN_DPI).height();
+        }
+        throw new ConversionException("这份 PDF 共 " + pages + " 页，按最低 " + LONG_MIN_DPI
+                + " DPI 纵向拼成一张也有 " + totalHeight + " 像素高（超过 " + LONG_MAX_HEIGHT
+                + "），一张图打开会失败；请分批转换，或改用「转图片」一页一张");
+    }
+
+    /**
+     * 逐行流式写长图：按 y 顺序回调，内部只缓存「当前页」，换页时才渲染下一页。
+     * 内存占用是一页加一行，几十页也不会因为整张 {@code int[]} 而 OOM。
+     */
+    private static void writeLongImage(PDDocument document, Path target, int dpi,
+            int[] widths, int[] heights, int[] startY, int maxWidth, int totalHeight) throws IOException {
+        PDFRenderer renderer = new PDFRenderer(document);
+        PngEncoder.RowSource source = new PngEncoder.RowSource() {
+            private int currentIndex = -1;
+            private BufferedImage current;
+
+            @Override
+            public void readRow(int y, int[] row) {
+                int index = currentIndex < 0 ? 0 : currentIndex;
+                while (index < startY.length - 1 && y >= startY[index + 1]) {
+                    index++;
+                }
+                if (index != currentIndex) {
+                    try {
+                        BufferedImage rendered = renderer.renderImageWithDPI(index, dpi, ImageType.RGB);
+                        current = fit(rendered, widths[index], heights[index]);
+                    } catch (IOException e) {
+                        // RowSource 不声明受检异常，包成运行时异常抛出，外层统一转成 ConversionException
+                        throw new RuntimeException(e);
+                    }
+                    currentIndex = index;
+                }
+                int localY = y - startY[index];
+                int x0 = (maxWidth - widths[index]) / 2;
+                current.getRGB(0, localY, widths[index], 1, row, x0, widths[index]);
+            }
+        };
+        PngEncoder.write(target, maxWidth, totalHeight, source);
+    }
+
+    /** 渲染尺寸与预估差一两像素时缩放到预估格子，保证页与页严丝合缝。 */
+    private static BufferedImage fit(BufferedImage source, int width, int height) {
+        if (source.getWidth() == width && source.getHeight() == height) {
+            return source;
+        }
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = out.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        graphics.drawImage(source, 0, 0, width, height, null);
+        graphics.dispose();
+        return out;
     }
 
     /** 一页在指定 DPI 下的像素尺寸（已考虑页面旋转）。 */
