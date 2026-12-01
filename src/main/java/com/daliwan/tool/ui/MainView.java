@@ -691,8 +691,8 @@ public class MainView extends BorderPane {
 
         List<SettingsPane.Option> options = new ArrayList<>(7);
         options.add(new SettingsPane.Option(SHELL_PDF_OPTION, "系统集成",
-                "右键菜单：转 PDF",
-                "在 Word / Excel / PPT、图片上点右键，直接生成 PDF",
+                "右键菜单：文档 / 图片工具",
+                "Office 文件转 PDF；图片上右键可转 PDF、压缩图片",
                 settings.shellPdfMenu(), supported, pdfNote));
         options.add(new SettingsPane.Option(SHELL_OFFICE_OPTION, "系统集成",
                 "右键菜单：PDF 转 Office",

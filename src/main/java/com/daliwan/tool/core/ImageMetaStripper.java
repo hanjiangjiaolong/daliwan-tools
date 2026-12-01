@@ -1,9 +1,5 @@
 package com.daliwan.tool.core;
 
-import com.drew.imaging.ImageMetadataReader;
-import com.drew.metadata.Metadata;
-import com.drew.metadata.exif.ExifIFD0Directory;
-
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
@@ -717,9 +713,9 @@ public final class ImageMetaStripper {
             throw new IOException("暂不支持去除该格式的元信息：" + kind.label
                     + "（需要专门的解码器，可先转成 JPEG / PNG 再处理）");
         }
-        int orientation = options.orientation() == OrientationMode.DROP ? 1 : readOrientation(source);
+        int orientation = options.orientation() == OrientationMode.DROP ? 1 : ImageOrientation.read(source);
         if (orientation > 1) {
-            image = applyOrientation(image, orientation);
+            image = ImageOrientation.apply(image, orientation);
         }
 
         if (kind == Kind.JPEG) {
@@ -751,78 +747,8 @@ public final class ImageMetaStripper {
         }
     }
 
-    /** 用 metadata-extractor 取方向标记；读不到一律当 1（不旋转）。 */
-    private static int readOrientation(Path file) {
-        try {
-            Metadata metadata = ImageMetadataReader.readMetadata(file.toFile());
-            ExifIFD0Directory directory = metadata.getFirstDirectoryOfType(ExifIFD0Directory.class);
-            if (directory != null && directory.containsTag(ExifIFD0Directory.TAG_ORIENTATION)) {
-                int value = directory.getInt(ExifIFD0Directory.TAG_ORIENTATION);
-                return value >= 1 && value <= 8 ? value : 1;
-            }
-        } catch (Exception ignored) {
-            // 解析失败说明本来就没有可用的方向标记
-        }
-        return 1;
-    }
-
-    /**
-     * 按 EXIF 方向把像素摆正。
-     *
-     * <p>逐个像素搬运而不是用 Graphics2D 叠加变换，避免重绘时被插值糊掉边缘。
-     */
-    private static BufferedImage applyOrientation(BufferedImage source, int orientation) {
-        int width = source.getWidth();
-        int height = source.getHeight();
-        boolean swap = orientation >= 5;
-        int targetWidth = swap ? height : width;
-        int targetHeight = swap ? width : height;
-        int type = source.getType() == BufferedImage.TYPE_CUSTOM
-                ? BufferedImage.TYPE_INT_ARGB : source.getType();
-        BufferedImage target = new BufferedImage(targetWidth, targetHeight, type);
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int dx;
-                int dy;
-                switch (orientation) {
-                    case 2 -> {
-                        dx = width - 1 - x;
-                        dy = y;
-                    }
-                    case 3 -> {
-                        dx = width - 1 - x;
-                        dy = height - 1 - y;
-                    }
-                    case 4 -> {
-                        dx = x;
-                        dy = height - 1 - y;
-                    }
-                    case 5 -> {
-                        dx = y;
-                        dy = x;
-                    }
-                    case 6 -> {
-                        dx = height - 1 - y;
-                        dy = x;
-                    }
-                    case 7 -> {
-                        dx = height - 1 - y;
-                        dy = width - 1 - x;
-                    }
-                    case 8 -> {
-                        dx = y;
-                        dy = width - 1 - x;
-                    }
-                    default -> {
-                        dx = x;
-                        dy = y;
-                    }
-                }
-                target.setRGB(dx, dy, source.getRGB(x, y));
-            }
-        }
-        return target;
-    }
+    // 方向标记的读取与「把方向烘进像素」已抽到 {@link ImageOrientation}，
+    // 图片压缩等会丢 EXIF 的重编码场景也共用同一套逻辑。
 
     // ---------------------------------------------------------------- 工具
 

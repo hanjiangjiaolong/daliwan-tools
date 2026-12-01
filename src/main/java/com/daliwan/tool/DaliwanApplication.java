@@ -4,12 +4,14 @@ import com.daliwan.tool.core.ToolSettings;
 import com.daliwan.tool.core.AvifConverter;
 import com.daliwan.tool.core.cli.AvifCommand;
 import com.daliwan.tool.core.cli.CsvCommand;
+import com.daliwan.tool.core.cli.ImageCompressCommand;
 import com.daliwan.tool.core.cli.ImagePdfCommand;
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
 import com.daliwan.tool.core.cli.PdfImageCommand;
 import com.daliwan.tool.core.cli.PdfLongImageCommand;
 import com.daliwan.tool.core.cli.SvgCommand;
+import com.daliwan.tool.core.doc.ImageCompressConverter;
 import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.ipc.InstanceBridge;
@@ -158,6 +160,8 @@ public class DaliwanApplication extends Application {
                 PdfLongImageCommand.convertAsync(request.files());
             } else if (ImageToPdfConverter.FLAG.equals(request.flag())) {
                 ImagePdfCommand.convertAsync(request.files());
+            } else if (ImageCompressConverter.FLAG.equals(request.flag())) {
+                ImageCompressCommand.convertAsync(request.files());
             } else if (AvifConverter.Target.fromFlag(request.flag()) != null) {
                 AvifCommand.convertAsync(request);
             } else if (CsvCommand.matches(new String[]{request.flag()})) {

@@ -228,15 +228,16 @@ class ContextMenuIntegrationTest {
     }
 
     @Test
-    @DisplayName("图片上是平铺的「大力丸 · 图片转 PDF」，走自己的开关")
-    void imageToPdfIsFlat() {
+    @DisplayName("图片上是二级菜单：图片转 PDF + 压缩图片；Office 仍平铺")
+    void imageActionsCascade() {
         String script = ContextMenuIntegration.installScript(
                 ContextMenuIntegration.TO_PDF_ACTIONS, PREFIX, ICON, true);
 
-        assertTrue(script.contains("SystemFileAssociations\\$ext\\shell\\DaliwanImageToPdf"),
-                "图片平铺在 shell 下，与 Office 的 DaliwanToPdf 各占一个键");
+        // 图片上现在有「图片转 PDF / 压缩图片」两项，收成二级「大力丸 ▸」
+        assertTrue(script.contains("DaliwanImageToPdf"), "缺少图片转 PDF 子项");
+        assertTrue(script.contains("DaliwanImageCompress"), "缺少压缩图片子项");
         assertTrue(script.contains(PREFIX + " --image-to-pdf \"%1\""));
-        assertTrue(script.contains("'大力丸 · 图片转 PDF'"));
+        assertTrue(script.contains(PREFIX + " --compress-image \"%1\""));
         for (String extension : List.of(".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")) {
             assertTrue(ContextMenuIntegration.IMAGE_TO_PDF.extensions().contains(extension),
                     "缺少图片后缀：" + extension);
@@ -244,9 +245,10 @@ class ContextMenuIntegrationTest {
         assertTrue(java.util.Collections.disjoint(ContextMenuIntegration.TO_PDF.extensions(),
                 ContextMenuIntegration.IMAGE_TO_PDF.extensions()),
                 "Office 与图片的后缀不能重叠，否则同一扩展名会被两条命令抢");
-        assertFalse(ContextMenuIntegration.usesCascade(".png", ContextMenuIntegration.TO_PDF_ACTIONS),
-                "图片只有一个动作，平铺即可");
-        assertFalse(ContextMenuIntegration.usesCascade(".docx", ContextMenuIntegration.TO_PDF_ACTIONS));
+        assertTrue(ContextMenuIntegration.usesCascade(".png", ContextMenuIntegration.TO_PDF_ACTIONS),
+                "图片上有转 PDF 与压缩两项，收成二级");
+        assertFalse(ContextMenuIntegration.usesCascade(".docx", ContextMenuIntegration.TO_PDF_ACTIONS),
+                "Office 仍只有转 PDF 一个动作，平铺");
     }
 
     @Test
@@ -329,7 +331,7 @@ class ContextMenuIntegrationTest {
             assertFalse(verb.menuText().contains("大力丸"), "二级菜单名不该重复一级名字：" + verb.menuText());
         }
         assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 转长图 / 图片转 PDF"
-                        + " / 转 JPG / 转 PNG / 转 Excel / 转 PDF / 转 ICO",
+                        + " / 转 JPG / 转 PNG / 转 Excel / 转 PDF / 转 ICO / 压缩图片",
                 ContextMenuIntegration.submenuSummary(ContextMenuIntegration.ALL));
     }
 

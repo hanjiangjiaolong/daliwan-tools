@@ -3,6 +3,7 @@ package com.daliwan.tool.core.shell;
 import com.daliwan.tool.core.AvifConverter;
 import com.daliwan.tool.core.cli.CsvCommand;
 import com.daliwan.tool.core.cli.SvgCommand;
+import com.daliwan.tool.core.doc.ImageCompressConverter;
 import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.doc.PdfToOfficeConverter;
@@ -87,6 +88,10 @@ public final class ContextMenuIntegration {
     public static final MenuVerb IMAGE_TO_PDF = new MenuVerb("DaliwanImageToPdf", "图片转 PDF",
             ImageToPdfConverter.FLAG, ImageToPdfConverter.extensions());
 
+    /** 图片压缩：不透明图转 JPEG（质量 0.82），带真透明仍输出 PNG。 */
+    public static final MenuVerb IMAGE_COMPRESS = new MenuVerb("DaliwanImageCompress", "压缩图片",
+            ImageCompressConverter.FLAG, ImageCompressConverter.extensions());
+
     /** AVIF → JPG / PNG：两个目标格式各一项，都挂在 .avif 上。 */
     public static final List<MenuVerb> AVIF_ACTIONS = List.of(
             new MenuVerb("DaliwanAvifToJpg", "转 JPG",
@@ -112,12 +117,14 @@ public final class ContextMenuIntegration {
                     SvgCommand.FLAG, SvgCommand.extensions()));
 
     /**
-     * 「转 PDF」那一组：Office 文件一个平铺项、图片一个平铺项。
+     * 「转 PDF」那一组：Office 文件一个平铺项；图片上「图片转 PDF / 压缩图片」两项，
+     * 多于一个动作，自动收成二级「大力丸 ▸」。
      *
-     * <p>两类文件的扩展名不重叠，各占各的键，互不干扰；共用一个开关是因为
-     * 对用户来说都是「在这类文件上点右键，直接得到一份 PDF」。
+     * <p>两类文件的扩展名不重叠；共用一个开关（shell.pdf）是因为对用户来说都是
+     * 「在这类文件上点右键」的同一批图片/文档小工具，拆成两个开关反而要在设置里
+     * 分别打开、安装脚本还会互相清理对方写下的键。
      */
-    public static final List<MenuVerb> TO_PDF_ACTIONS = List.of(TO_PDF, IMAGE_TO_PDF);
+    public static final List<MenuVerb> TO_PDF_ACTIONS = List.of(TO_PDF, IMAGE_TO_PDF, IMAGE_COMPRESS);
 
     /** PDF → Office：都挂在 .pdf 上，一个目标一项，用户要什么点什么。 */
     public static final List<MenuVerb> PDF_TO_OFFICE = List.of(
@@ -166,6 +173,7 @@ public final class ContextMenuIntegration {
         all.addAll(AVIF_ACTIONS);
         all.addAll(CSV_ACTIONS);
         all.addAll(SVG_ACTIONS);
+        all.add(IMAGE_COMPRESS);
         ALL = List.copyOf(all);
     }
 

@@ -49,6 +49,7 @@ java -jar target/daliwan_tool.jar
 | 工具 | 二维码 | 生成 · 识别 |
 | 工具 | 文本比对 | 左右分屏 · 行内高亮（Myers 差分） |
 | 工具 | 图片信息 | EXIF 查看 · 去除元信息 |
+| 工具 | 图片压缩 | 不透明图转 JPEG、带透明保留 PNG，超大先缩到 4096，可挂右键 |
 | 工具 | OCR 识别 | 图片文字提取（内置 RapidOCR） |
 | 摘要 | 哈希摘要 | MD5 · SHA-1/256/384/512，支持大文件 |
 | 加密 | 对称加密 | AES · DES · 3DES |
@@ -67,7 +68,7 @@ java -jar target/daliwan_tool.jar
 
 | 开关 | 出现在哪些文件上 | 右键里长什么样 | 结果 |
 | --- | --- | --- | --- |
-| 转 PDF | 15 种 Office 后缀（`.csv` 除外，归 CSV 组）+ `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | Office 上是「大力丸 · 转 PDF」、图片上是「大力丸 · 图片转 PDF」（各平铺一项） | 源文件旁生成同名 PDF；图片多选时合成一份 `图片合集.pdf`，按选择顺序一页一张 |
+| 转 PDF | 15 种 Office 后缀（`.csv` 除外，归 CSV 组）+ `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | Office 上是「大力丸 · 转 PDF」；图片上收成「大力丸 ▸」子菜单，含「图片转 PDF / 压缩图片」 | 源文件旁生成同名 PDF；图片多选时合成一份 `图片合集.pdf`，按选择顺序一页一张 |
 | PDF 转 Office / 图片 | `.pdf` | 「大力丸 ▸」展开出 6 项 | 转 Word / 转 Excel（自动滤掉报价单式的背景水印，折行并回一条记录，版本号不被数值化，整篇一张表、跨页续表）/ 转 PPT / 提取文本 / 转图片（一页一张 PNG：单页放同目录，多页收进同名文件夹）/ 转长图（所有页纵向拼成 PNG，页数多时自动分成多张） |
 | AVIF 转图片 | `.avif` | 「大力丸 ▸」展开出 2 项 | 转 JPG / 转 PNG（同目录同名，JPG 透明区域铺白底，PNG 保留透明） |
 | CSV 转换 | `.csv` | 「大力丸 ▸」展开出 2 项 | 转 Excel（自动认 UTF-8 / GBK 编码，长编号不被科学计数法吃掉）/ 转 PDF（表头灰底加粗、自动列宽、折行、分页重复表头） |
@@ -83,14 +84,15 @@ java -jar target/daliwan_tool.jar
 
 上一节按**开关**分组（讲注册表落在哪），这一节按**源 → 产出**列全，照着找一行就行。
 
-文件级转换：**8 类源格式 / 27 种扩展名 / 15 个动作 / 8 种产出**（`PDF` `DOCX` `XLSX` `PPTX` `TXT` `PNG` `JPG` `ICO`），全部离线完成，不用装 Office。
+文件级转换：**8 类源格式 / 27 种扩展名 / 16 个动作 / 8 种产出**（`PDF` `DOCX` `XLSX` `PPTX` `TXT` `PNG` `JPG` `ICO`），全部离线完成，不用装 Office。
 
 | 源格式 | → 产出 | 入口 |
 | --- | --- | --- |
 | Word 系 `.doc` `.docx` `.rtf` `.odt` | PDF | 右键「大力丸 · 转 PDF」 |
 | Excel 系 `.xls` `.xlsx` `.xlsm` `.xlsb` `.ods` | PDF | 同上 |
 | PPT 系 `.ppt` `.pptx` `.pptm` `.pps` `.ppsx` `.odp` | PDF | 同上 |
-| 图片 `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | PDF（单张同名；多选合成 `图片合集.pdf`） | 右键「大力丸 · 图片转 PDF」 |
+| 图片 `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | PDF（单张同名；多选合成 `图片合集.pdf`） | 右键「大力丸 ▸ 图片转 PDF」 |
+| 图片 `.png` `.jpg` `.jpeg` `.bmp` `.tif` `.tiff` | 压缩后的 JPG / PNG（不透明转 JPEG，带透明保 PNG，超大先缩到 4096） | 右键「大力丸 ▸ 压缩图片」 |
 | `.pdf` | Word `.docx` | 右键「大力丸 ▸ 转 Word」 |
 | `.pdf` | Excel `.xlsx`（自动滤掉背景水印、合并折行、版本号保留原样，整篇一张表、跨页续表） | 右键「大力丸 ▸ 转 Excel」 |
 | `.pdf` | PPT `.pptx` | 右键「大力丸 ▸ 转 PPT」 |
@@ -117,6 +119,7 @@ java -jar target/daliwan_tool.jar
 | OCR 识别 | 图片 → 文本 |
 | PDF 拆分合并 | PDF → 按页范围拆成多个；多个 PDF → 合并成一个 |
 | 图片转 PDF | 多张图片 → 一份 PDF（每图一页） |
+| 图片压缩 | 单张图片 → 更小的 JPG / PNG（压不动会跳过，不留更大的文件） |
 
 同一份清单的逐项说明（含编码探测、分页规则、保真度边界）在 [docs/FEATURES.md](docs/FEATURES.md) 第二章。
 
