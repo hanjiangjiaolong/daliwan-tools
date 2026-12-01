@@ -6,19 +6,25 @@ import com.daliwan.tool.util.PngEncoder;
 import com.google.zxing.common.BitMatrix;
 import javafx.animation.PauseTransition;
 import javafx.concurrent.Task;
+import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -31,6 +37,7 @@ import javafx.util.Duration;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -43,6 +50,7 @@ public class QrCodePane extends VBox {
 
     private final TextArea input = new TextArea();
     private final ImageView preview = new ImageView();
+    private final StackPane previewBox = new StackPane();
     private final Label statusLabel = new Label();
     private final ComboBox<Integer> sizeBox = new ComboBox<>();
     private final ComboBox<QrCodeService.Level> levelBox = new ComboBox<>();
@@ -51,7 +59,9 @@ public class QrCodePane extends VBox {
     private final PauseTransition debounce = new PauseTransition(Duration.millis(250));
     private final Button saveButton = new Button("保存图片");
     private final Button copyButton = new Button("复制图片");
+    private final EventHandler<KeyEvent> shortcutFilter = this::onShortcut;
 
+    private Scene keyboardScene;
     private WritableImage currentImage;
 
     public QrCodePane() {
@@ -67,6 +77,7 @@ public class QrCodePane extends VBox {
 
         debounce.setOnFinished(e -> regenerate());
         input.textProperty().addListener((obs, oldText, newText) -> debounce.playFromStart());
+        configureInput();
         regenerate();
     }
 
@@ -106,7 +117,7 @@ public class QrCodePane extends VBox {
             regenerate();
         });
 
-        HBox bar = new HBox(8, UiKit.hint("文本与二维码互转"), spacer,
+        HBox bar = new HBox(8, UiKit.hint("文本与二维码互转 · 拖入图片或 Ctrl+V 粘贴识别"), spacer,
                 sizeLabel, sizeBox, levelLabel, levelBox, fgLabel, foregroundPicker, bgLabel, backgroundPicker,
                 clearButton);
         bar.setAlignment(Pos.CENTER_LEFT);
@@ -136,17 +147,21 @@ public class QrCodePane extends VBox {
         // 二维码必须保持锐利，平滑缩放会让边缘模糊影响识别
         preview.setSmooth(false);
 
-        StackPane box = new StackPane(preview);
-        box.getStyleClass().add("qr-preview");
-        preview.fitWidthProperty().bind(box.widthProperty().subtract(48));
-        preview.fitHeightProperty().bind(box.heightProperty().subtract(48));
-        return box;
+        previewBox.getChildren().setAll(preview);
+        previewBox.getStyleClass().add("qr-preview");
+        preview.fitWidthProperty().bind(previewBox.widthProperty().subtract(48));
+        preview.fitHeightProperty().bind(previewBox.heightProperty().subtract(48));
+        return previewBox;
     }
 
     private HBox buildFooter() {
         Button recognizeButton = new Button("识别图片");
         recognizeButton.getStyleClass().add("ghost-button");
         recognizeButton.setOnAction(e -> recognize());
+
+        Button pasteButton = new Button("粘贴识别");
+        pasteButton.getStyleClass().add("ghost-button");
+        pasteButton.setOnAction(e -> pasteFromClipboard());
 
         saveButton.getStyleClass().add("primary-button");
         saveButton.setOnAction(e -> saveImage());
@@ -158,7 +173,7 @@ public class QrCodePane extends VBox {
 
         statusLabel.getStyleClass().add("status");
 
-        HBox bar = new HBox(8, recognizeButton, saveButton, copyButton, statusLabel);
+        HBox bar = new HBox(8, recognizeButton, pasteButton, saveButton, copyButton, statusLabel);
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
     }
@@ -267,51 +282,142 @@ public class QrCodePane extends VBox {
     private void recognize() {
         File file = UiKit.chooseFile(this, "选择包含二维码的图片",
                 "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp");
-        if (file == null) {
+        if (file != null) {
+            recognizeFile(file);
+        }
+    }
+
+    // ---------------------------------------------------------------- 拖拽与粘贴
+
+    /** 整页接收拖入：取第一个图片文件识别，其余忽略。 */
+    private void recognizeFiles(List<Path> files) {
+        Path image = files.stream().filter(QrCodePane::looksLikeImage).findFirst().orElse(null);
+        if (image == null) {
+            UiKit.setStatus(statusLabel, "✗ 请拖入图片文件（png / jpg / bmp / gif / webp）", true);
             return;
         }
+        recognizeFile(image.toFile());
+    }
+
+    /** 从剪贴板取图识别：优先位图（截图工具复制过来的），其次图片文件。 */
+    private boolean pasteFromClipboard() {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        if (clipboard.hasImage()) {
+            Image image = clipboard.getImage();
+            if (image != null && image.getWidth() > 0) {
+                decodeAsync(image);
+                return true;
+            }
+        }
+        if (clipboard.hasFiles()) {
+            for (File file : clipboard.getFiles()) {
+                if (looksLikeImage(file.toPath())) {
+                    recognizeFile(file);
+                    return true;
+                }
+            }
+        }
+        UiKit.setStatus(statusLabel, "✗ 剪贴板里没有图片", true);
+        return false;
+    }
+
+    /** 加载一张图片文件并识别。 */
+    private void recognizeFile(File file) {
         String name = file.getName();
         UiKit.setStatus(statusLabel, "正在识别…", false);
         // 不能给 Image 传「最长边 2000」当上限：JavaFX 会把小于该尺寸的图片也
         // 放大到 2000，165×181 的截图会被拉成 1823×2000 并插值糊掉二维码边缘，
         // 反而识别不出来。这里原样加载，超大图的等比压缩交给 QrCodeService 做。
         Image image = new Image(file.toURI().toString(), 0, 0, true, false, true);
+        boolean[] started = {false};
         image.errorProperty().addListener((obs, oldValue, failed) -> {
             if (Boolean.TRUE.equals(failed)) {
                 UiKit.setStatus(statusLabel, "✗ 图片无法读取：" + name, true);
             }
         });
         image.progressProperty().addListener((obs, oldValue, progress) -> {
-            if (progress.doubleValue() < 1.0 || image.isError() || image.getWidth() <= 0) {
+            if (progress.doubleValue() < 1.0 || image.isError() || image.getWidth() <= 0
+                    || started[0]) {
                 return;
             }
-            Task<String> task = new Task<>() {
-                @Override
-                protected String call() throws Exception {
-                    return QrCodeService.decode(toBufferedImage(image));
-                }
-            };
-            task.setOnSucceeded(event -> {
-                String text = task.getValue();
-                input.setText(text);
-                String status = "✓ 已识别：" + preview(text) + "（" + text.length() + " 字符）";
-                UiKit.setStatus(statusLabel, status, false);
-                // input.setText 会触发防抖重新生成二维码，而 regenerate 会写一次
-                // 「✓ 已生成…」把识别结果冲掉。等防抖跑完再把结果写回来。
-                PauseTransition restore = new PauseTransition(Duration.millis(320));
-                restore.setOnFinished(e -> UiKit.setStatus(statusLabel, status, false));
-                restore.play();
-            });
-            task.setOnFailed(event -> {
-                Throwable error = task.getException();
-                String reason = error == null ? "未知错误" : error.getMessage();
-                if (reason == null || reason.isBlank()) {
-                    reason = "图片里没有找到二维码";
-                }
-                UiKit.setStatus(statusLabel, "✗ " + reason, true);
-            });
-            UiKit.runInBackground(task, "qr-decode");
+            started[0] = true;
+            decodeAsync(image);
         });
+    }
+
+    /** 后台解码并回填结果；文件加载与剪贴板粘贴都汇到这里。 */
+    private void decodeAsync(Image image) {
+        Task<String> task = new Task<>() {
+            @Override
+            protected String call() throws Exception {
+                return QrCodeService.decode(toBufferedImage(image));
+            }
+        };
+        task.setOnSucceeded(event -> {
+            String text = task.getValue();
+            input.setText(text);
+            String status = "✓ 已识别：" + preview(text) + "（" + text.length() + " 字符）";
+            UiKit.setStatus(statusLabel, status, false);
+            // input.setText 会触发防抖重新生成二维码，而 regenerate 会写一次
+            // 「✓ 已生成…」把识别结果冲掉。等防抖跑完再把结果写回来。
+            PauseTransition restore = new PauseTransition(Duration.millis(320));
+            restore.setOnFinished(e -> UiKit.setStatus(statusLabel, status, false));
+            restore.play();
+        });
+        task.setOnFailed(event -> {
+            Throwable error = task.getException();
+            String reason = error == null ? "未知错误" : error.getMessage();
+            if (reason == null || reason.isBlank()) {
+                reason = "图片里没有找到二维码";
+            }
+            UiKit.setStatus(statusLabel, "✗ " + reason, true);
+        });
+        UiKit.runInBackground(task, "qr-decode");
+    }
+
+    /** 挂上拖拽与 Ctrl+V：VBox 自己拿不到键盘焦点，快捷键必须走场景级过滤器。 */
+    private void configureInput() {
+        UiKit.installFileDrop(this, this::recognizeFiles, active -> {
+            if (active) {
+                if (!previewBox.getStyleClass().contains("drop-zone-active")) {
+                    previewBox.getStyleClass().add("drop-zone-active");
+                }
+            } else {
+                previewBox.getStyleClass().remove("drop-zone-active");
+            }
+        });
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (keyboardScene != null) {
+                keyboardScene.removeEventFilter(KeyEvent.KEY_PRESSED, shortcutFilter);
+            }
+            keyboardScene = newScene;
+            if (newScene != null) {
+                newScene.addEventFilter(KeyEvent.KEY_PRESSED, shortcutFilter);
+            }
+        });
+    }
+
+    private void onShortcut(KeyEvent event) {
+        if (!event.isShortcutDown() || event.getCode() != KeyCode.V || !isVisible()) {
+            return;
+        }
+        // 焦点在文本框里时让文本框自己粘贴，别把用户输入的 Ctrl+V 抢走
+        if (getScene() != null && getScene().getFocusOwner() instanceof TextInputControl) {
+            return;
+        }
+        if (pasteFromClipboard()) {
+            event.consume();
+        }
+    }
+
+    /** 按扩展名粗判是不是图片，够用了——真正读不出来会在加载时报错。 */
+    private static boolean looksLikeImage(Path path) {
+        if (path == null || path.getFileName() == null) {
+            return false;
+        }
+        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg")
+                || name.endsWith(".bmp") || name.endsWith(".gif") || name.endsWith(".webp");
     }
 
     /** 状态栏只放一行，识别结果折成单行并截断，避免长链接把后面的按钮挤没。 */

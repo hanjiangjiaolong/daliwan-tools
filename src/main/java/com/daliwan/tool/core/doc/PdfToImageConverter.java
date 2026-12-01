@@ -4,9 +4,14 @@ import com.daliwan.tool.util.FileNames;
 import com.daliwan.tool.util.PngEncoder;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -38,8 +43,23 @@ public final class PdfToImageConverter {
     /** 右键菜单与命令行用的开关。 */
     public static final String FLAG = "--to-image";
 
+    /** 「转长图」的开关：所有页纵向拼成一张 PNG，而不是一页一张。 */
+    public static final String LONG_FLAG = "--to-long-image";
+
     /** 默认渲染分辨率。 */
     public static final int DEFAULT_DPI = 150;
+
+    /** 长图默认分辨率：整张图是几页拼起来的，比逐页导出略低一档更实用。 */
+    public static final int LONG_DEFAULT_DPI = 120;
+
+    /**
+     * 长图的像素预算（宽 × 高）。拼接要在内存里先开一张整图，几十页 A4 按 150 DPI
+     * 一算就是几亿像素、上 GB 的 int 数组，必然 OOM。超过预算就自动降 DPI。
+     */
+    private static final long LONG_PIXEL_BUDGET = 40_000_000L;
+
+    /** 长图最低分辨率：再低就看不清了，宁可报错让用户分批转。 */
+    private static final int LONG_MIN_DPI = 60;
 
     /** 分辨率下限与上限：低于 36 看不清，高于 600 一页就是几十 MB。 */
     private static final int MIN_DPI = 36;
@@ -126,6 +146,126 @@ public final class PdfToImageConverter {
         } catch (IOException | RuntimeException error) {
             throw new ConversionException("渲染失败：" + reason(error), error);
         }
+    }
+
+    // ------------------------------------------------------------ 转长图
+
+    /** 按默认分辨率把一份 PDF 的所有页纵向拼成一张长图。 */
+    public static Path convertLong(Path pdf) throws ConversionException {
+        return convertLong(pdf, LONG_DEFAULT_DPI);
+    }
+
+    /**
+     * 把所有页纵向拼成一张 PNG。
+     *
+     * <p>页宽不一致时按最大宽度对齐、每页水平居中，两侧留白；背景统一填白。
+     * 拼接要在内存里先开一张整图，所以按 {@link #LONG_PIXEL_BUDGET} 自动降分辨率，
+     * 降到底还放不下就明确报错，不硬撑到 OOM。
+     *
+     * @param pdf 源 PDF
+     * @param dpi 期望分辨率（会按像素预算自动下调）
+     * @return 生成的 PNG 路径（与 PDF 同目录，名称加「-长图」后缀）
+     */
+    public static Path convertLong(Path pdf, int dpi) throws ConversionException {
+        if (pdf == null || !Files.isRegularFile(pdf)) {
+            throw new ConversionException("文件不存在或已被移动");
+        }
+        if (!isPdf(pdf)) {
+            throw new ConversionException("不是 PDF 文件");
+        }
+        if (dpi < MIN_DPI || dpi > MAX_DPI) {
+            throw new ConversionException("分辨率需要在 " + MIN_DPI + "~" + MAX_DPI + " DPI 之间");
+        }
+        Path absolute = pdf.toAbsolutePath();
+        Path parent = absolute.getParent();
+        String base = FileNames.baseName(absolute.getFileName().toString());
+
+        try (PDDocument document = Loader.loadPDF(absolute.toFile())) {
+            int pages = document.getNumberOfPages();
+            if (pages == 0) {
+                throw new ConversionException("这份 PDF 里没有页面");
+            }
+            int effectiveDpi = fitDpi(document, pages, dpi);
+            int[] widths = new int[pages];
+            int[] heights = new int[pages];
+            long totalHeight = 0;
+            int maxWidth = 0;
+            for (int index = 0; index < pages; index++) {
+                Size size = pixelSize(document.getPage(index), effectiveDpi);
+                widths[index] = size.width();
+                heights[index] = size.height();
+                maxWidth = Math.max(maxWidth, size.width());
+                totalHeight += size.height();
+            }
+            if (totalHeight > Integer.MAX_VALUE) {
+                throw new ConversionException("这份 PDF 的页数太多，拼成的长图超出图片尺寸上限");
+            }
+
+            BufferedImage canvas = new BufferedImage(maxWidth, (int) totalHeight, BufferedImage.TYPE_INT_RGB);
+            Graphics2D graphics = canvas.createGraphics();
+            graphics.setColor(Color.WHITE);
+            graphics.fillRect(0, 0, maxWidth, (int) totalHeight);
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            PDFRenderer renderer = new PDFRenderer(document);
+            int y = 0;
+            for (int index = 0; index < pages; index++) {
+                BufferedImage page = renderer.renderImageWithDPI(index, effectiveDpi, ImageType.RGB);
+                int x = (maxWidth - widths[index]) / 2;
+                graphics.drawImage(page, x, y, widths[index], heights[index], null);
+                y += heights[index];
+            }
+            graphics.dispose();
+
+            Path target = FileNames.uniqueTarget(parent, base + "-长图.png");
+            writePng(canvas, target);
+            return target;
+        } catch (ConversionException alreadyReported) {
+            throw alreadyReported;
+        } catch (IOException | RuntimeException error) {
+            throw new ConversionException("生成长图失败：" + reason(error), error);
+        }
+    }
+
+    /** 在像素预算内能接受的最大 DPI；连最低 DPI 都放不下就报错，不硬拼。 */
+    private static int fitDpi(PDDocument document, int pages, int requestedDpi)
+            throws IOException, ConversionException {
+        int dpi = requestedDpi;
+        while (dpi >= LONG_MIN_DPI) {
+            long totalHeight = 0;
+            int maxWidth = 0;
+            for (int index = 0; index < pages; index++) {
+                Size size = pixelSize(document.getPage(index), dpi);
+                maxWidth = Math.max(maxWidth, size.width());
+                totalHeight += size.height();
+            }
+            if (maxWidth * totalHeight <= LONG_PIXEL_BUDGET) {
+                return dpi;
+            }
+            dpi = (int) Math.floor(dpi * 0.85);
+        }
+        throw new ConversionException("页数过多：按 " + LONG_MIN_DPI + " DPI 拼成一张长图也会超过 "
+                + (LONG_PIXEL_BUDGET / 1_000_000) + " 兆像素，请分批转换");
+    }
+
+    /** 一页在指定 DPI 下的像素尺寸（已考虑页面旋转）。 */
+    private static Size pixelSize(PDPage page, int dpi) {
+        PDRectangle box = page.getCropBox();
+        float width = box.getWidth();
+        float height = box.getHeight();
+        int rotation = page.getRotation();
+        if (rotation == 90 || rotation == 270) {
+            float swap = width;
+            width = height;
+            height = swap;
+        }
+        double scale = dpi / 72.0;
+        return new Size(
+                (int) Math.max(1, Math.round(width * scale)),
+                (int) Math.max(1, Math.round(height * scale)));
+    }
+
+    private record Size(int width, int height) {
     }
 
     /**

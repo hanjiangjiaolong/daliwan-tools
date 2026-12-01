@@ -193,12 +193,12 @@ class ContextMenuIntegrationTest {
     }
 
     @Test
-    @DisplayName("PDF 那一组五个菜单项各写各的开关，互不串台")
+    @DisplayName("PDF 那一组六个菜单项各写各的开关，互不串台")
     void pdfVerbsUseTheirOwnFlags() {
         String script = ContextMenuIntegration.installScript(
                 ContextMenuIntegration.PDF_ACTIONS, PREFIX, ICON, true);
 
-        assertEquals(5, ContextMenuIntegration.PDF_ACTIONS.size());
+        assertEquals(6, ContextMenuIntegration.PDF_ACTIONS.size());
         for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.PDF_ACTIONS) {
             assertTrue(script.contains(verb.key()), "缺少菜单项：" + verb.menuText());
             assertTrue(script.contains(verb.flag()), "缺少开关：" + verb.flag());
@@ -207,8 +207,8 @@ class ContextMenuIntegrationTest {
         }
         long distinctKeys = ContextMenuIntegration.PDF_ACTIONS.stream()
                 .map(ContextMenuIntegration.MenuVerb::key).distinct().count();
-        assertEquals(5, distinctKeys);
-        // 五项共用同一级菜单：.pdf 只建一次一级入口（旧键清理里的路径不算）
+        assertEquals(6, distinctKeys);
+        // 六项共用同一级菜单：.pdf 只建一次一级入口（旧键清理里的路径不算）
         assertEquals(1, countOccurrences(script,
                 "$base = \"HKCU:\\Software\\Classes\\SystemFileAssociations\\$ext\\shell\\Daliwan\""));
     }
@@ -223,8 +223,8 @@ class ContextMenuIntegrationTest {
         assertFalse(script.contains("HKCU:\\Software\\Classes\\DaliwanMenu\\$ext"),
                 "集中键不再写入：两套并存会让子菜单每项出现两次");
         // 每个动作只建一次键
-        assertEquals(5, countOccurrences(script, "$item = \"$base\\Shell\\"));
-        assertEquals(5, countOccurrences(script, "$run = \"$item\\command\""));
+        assertEquals(6, countOccurrences(script, "$item = \"$base\\Shell\\"));
+        assertEquals(6, countOccurrences(script, "$run = \"$item\\command\""));
     }
 
     @Test
@@ -317,6 +317,8 @@ class ContextMenuIntegrationTest {
         assertEquals("--to-txt", ContextMenuIntegration.PDF_TO_OFFICE.get(3).flag());
         assertEquals("转图片", ContextMenuIntegration.PDF_ACTIONS.get(4).menuText());
         assertEquals("--to-image", ContextMenuIntegration.PDF_ACTIONS.get(4).flag());
+        assertEquals("转长图", ContextMenuIntegration.PDF_ACTIONS.get(5).menuText());
+        assertEquals("--to-long-image", ContextMenuIntegration.PDF_ACTIONS.get(5).flag());
         assertEquals("大力丸", ContextMenuIntegration.MENU_TITLE);
     }
 
@@ -326,7 +328,7 @@ class ContextMenuIntegrationTest {
         for (ContextMenuIntegration.MenuVerb verb : ContextMenuIntegration.ALL) {
             assertFalse(verb.menuText().contains("大力丸"), "二级菜单名不该重复一级名字：" + verb.menuText());
         }
-        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 图片转 PDF"
+        assertEquals("转 PDF / 转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 转长图 / 图片转 PDF"
                         + " / 转 JPG / 转 PNG / 转 Excel / 转 PDF / 转 ICO",
                 ContextMenuIntegration.submenuSummary(ContextMenuIntegration.ALL));
     }
@@ -356,8 +358,8 @@ class ContextMenuIntegrationTest {
     @DisplayName("同一扩展名上的动作会被聚合到一起")
     void groupsVerbsByExtension() {
         var grouped = ContextMenuIntegration.groupByExtension(ContextMenuIntegration.PDF_ACTIONS);
-        assertEquals(1, grouped.size(), "五个动作共用一个 .pdf 入口");
-        assertEquals(5, grouped.get(".pdf").size());
+        assertEquals(1, grouped.size(), "六个动作共用一个 .pdf 入口");
+        assertEquals(6, grouped.get(".pdf").size());
     }
 
     private static String psTitle() {

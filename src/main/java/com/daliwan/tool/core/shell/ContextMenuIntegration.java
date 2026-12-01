@@ -134,6 +134,10 @@ public final class ContextMenuIntegration {
     public static final MenuVerb PDF_TO_IMAGE = new MenuVerb("DaliwanPdfToImage", "转图片",
             PdfToImageConverter.FLAG, List.of(".pdf"));
 
+    /** PDF → 长图：所有页纵向拼成一张 PNG，适合一次看完多页内容。 */
+    public static final MenuVerb PDF_TO_LONG_IMAGE = new MenuVerb("DaliwanPdfToLongImage", "转长图",
+            PdfToImageConverter.LONG_FLAG, List.of(".pdf"));
+
     /**
      * PDF 上挂着的全部动作，顺序即右键子菜单里的显示顺序。
      *
@@ -145,6 +149,7 @@ public final class ContextMenuIntegration {
     static {
         List<MenuVerb> pdf = new ArrayList<>(PDF_TO_OFFICE);
         pdf.add(PDF_TO_IMAGE);
+        pdf.add(PDF_TO_LONG_IMAGE);
         PDF_ACTIONS = List.copyOf(pdf);
     }
 

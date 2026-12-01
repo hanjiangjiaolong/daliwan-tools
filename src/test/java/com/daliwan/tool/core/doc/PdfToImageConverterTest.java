@@ -145,6 +145,72 @@ class PdfToImageConverterTest {
         assertEquals(150.0 / 72, (double) high[0] / low[0], 0.1);
     }
 
+    // ------------------------------------------------------------ 转长图
+
+    @Test
+    @DisplayName("转长图：多页纵向拼成一张，宽等于单页、高约等于各页之和")
+    void longImageStacksPagesVertically(@TempDir Path dir) throws Exception {
+        Path threePages = createPdf(dir, "合同.pdf", 3);
+        Path singlePage = createPdf(dir, "单页.pdf", 1);
+
+        int[] one = pngSize(PdfToImageConverter.convert(singlePage, 120).images().get(0));
+        int[] stacked = pngSize(PdfToImageConverter.convertLong(threePages, 120));
+
+        assertTrue(Math.abs(stacked[0] - one[0]) <= 3,
+                "长图宽应等于单页宽，实际 " + stacked[0] + " vs " + one[0]);
+        assertEquals(3.0, (double) stacked[1] / one[1], 0.05,
+                "三页拼接后高度应约为单页的三倍");
+    }
+
+    @Test
+    @DisplayName("转长图：单页时就是这张图本身，落在 PDF 同目录")
+    void longImageOfSinglePage(@TempDir Path dir) throws Exception {
+        Path pdf = createPdf(dir, "单页.pdf", 1);
+        Path longImage = PdfToImageConverter.convertLong(pdf, 120);
+
+        assertEquals(dir.resolve("单页-长图.png"), longImage);
+        assertTrue(Files.isRegularFile(longImage));
+
+        int[] one = pngSize(PdfToImageConverter.convert(pdf, 120).images().get(0));
+        int[] stacked = pngSize(longImage);
+        assertTrue(Math.abs(stacked[0] - one[0]) <= 3);
+        assertTrue(Math.abs(stacked[1] - one[1]) <= 3);
+    }
+
+    @Test
+    @DisplayName("转长图：重名不覆盖，再转一次另起文件名")
+    void longImageNeverOverwrites(@TempDir Path dir) throws Exception {
+        Path pdf = createPdf(dir, "票据.pdf", 2);
+        Path first = PdfToImageConverter.convertLong(pdf, 120);
+        Path second = PdfToImageConverter.convertLong(pdf, 120);
+        assertEquals(dir.resolve("票据-长图.png"), first);
+        assertEquals(dir.resolve("票据-长图(1).png"), second);
+        assertTrue(Files.isRegularFile(first), "第一次的结果要留着");
+    }
+
+    @Test
+    @DisplayName("转长图：分辨率越高，长图越宽越高")
+    void longImageDpiScales(@TempDir Path dir) throws Exception {
+        Path pdf = createPdf(dir, "dpi.pdf", 2);
+        int[] low = pngSize(PdfToImageConverter.convertLong(pdf, 72));
+        Files.delete(dir.resolve("dpi-长图.png"));
+        int[] high = pngSize(PdfToImageConverter.convertLong(pdf, 150));
+        assertTrue(high[0] > low[0], "150 DPI 应比 72 DPI 宽");
+        assertTrue(high[1] > low[1], "150 DPI 应比 72 DPI 高");
+    }
+
+    @Test
+    @DisplayName("转长图：不是 PDF、文件不存在都给出可读的提示")
+    void longImageRejectsBadInput(@TempDir Path dir) throws Exception {
+        Path txt = Files.writeString(dir.resolve("说明.txt"), "hello");
+        assertEquals("不是 PDF 文件",
+                assertThrows(ConversionException.class,
+                        () -> PdfToImageConverter.convertLong(txt)).getMessage());
+        assertEquals("文件不存在或已被移动",
+                assertThrows(ConversionException.class,
+                        () -> PdfToImageConverter.convertLong(dir.resolve("nope.pdf"))).getMessage());
+    }
+
     @Test
     @DisplayName("不是 PDF、文件不存在、分辨率越界都给出可读的提示")
     void rejectsBadInput(@TempDir Path dir) throws Exception {
