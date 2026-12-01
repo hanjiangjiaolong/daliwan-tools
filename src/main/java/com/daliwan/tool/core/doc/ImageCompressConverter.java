@@ -126,17 +126,24 @@ public final class ImageCompressConverter {
         }
         image = limitSide(image, MAX_SIDE);
 
-        boolean transparent = hasTransparency(image);
+        Analysis analysis = analyze(image);
+        // 白底、几乎没彩色的图（文档 / 截图 / 长图）走二值化，体积能降一个数量级且文字更锐利
+        boolean documentLike = !analysis.transparent()
+                && analysis.whiteRatio() > 0.5 && analysis.colorRatio() < 0.03;
         // JPEG 宽高上限 65535，超了就退回 PNG（长图可能很高）
         boolean tooLargeForJpeg = image.getWidth() > 65535 || image.getHeight() > 65535;
-        boolean usePng = transparent || tooLargeForJpeg;
+        boolean usePng = analysis.transparent() || documentLike || tooLargeForJpeg;
         String extension = usePng ? ".png" : ".jpg";
         Path parent = source.toAbsolutePath().getParent();
         String base = FileNames.baseName(source.getFileName().toString());
         Path target = FileNames.uniqueTarget(parent, base + "-压缩" + extension);
 
         try {
-            if (usePng) {
+            if (analysis.transparent()) {
+                writePng(image, target);
+            } else if (documentLike) {
+                writeBinaryPng(binarize(image), target);
+            } else if (tooLargeForJpeg) {
                 writePng(image, target);
             } else {
                 writeJpeg(image, target);
@@ -185,11 +192,46 @@ public final class ImageCompressConverter {
         return out;
     }
 
-    /** 是否真有透明像素（带 alpha 通道但全不透明的 PNG 仍可转 JPEG 换更小体积）。 */
-    private static boolean hasTransparency(BufferedImage image) {
-        if (!image.getColorModel().hasAlpha()) {
-            return false;
+    /** 图像分析结果：是否带真透明、彩色像素比例、白色（背景）像素比例。 */
+    private record Analysis(boolean transparent, double colorRatio, double whiteRatio) {
+    }
+
+    /**
+     * 统计「是否透明 / 彩色比例 / 白底比例」，用来决定压缩策略。
+     *
+     * <p>大图按步长抽样（最多约 200 万点），比例判断足够；但透明度要整图扫一遍，
+     * 避免小面积透明被漏掉后当不透明处理、透明区变成黑块。
+     */
+    private static Analysis analyze(BufferedImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        boolean transparent = image.getColorModel().hasAlpha() && hasTransparentPixel(image);
+        long total = (long) width * height;
+        int step = Math.max(1, (int) Math.sqrt(total / 2_000_000.0));
+        long samples = 0;
+        long color = 0;
+        long white = 0;
+        for (int y = 0; y < height; y += step) {
+            for (int x = 0; x < width; x += step) {
+                int rgb = image.getRGB(x, y);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >> 8) & 0xFF;
+                int b = rgb & 0xFF;
+                int max = Math.max(r, Math.max(g, b));
+                int min = Math.min(r, Math.min(g, b));
+                if (max - min > 24) {
+                    color++;
+                }
+                if ((r * 299 + g * 587 + b * 114) / 1000 > 230) {
+                    white++;
+                }
+                samples++;
+            }
         }
+        return new Analysis(transparent, color / (double) samples, white / (double) samples);
+    }
+
+    private static boolean hasTransparentPixel(BufferedImage image) {
         int width = image.getWidth();
         int height = image.getHeight();
         for (int y = 0; y < height; y++) {
@@ -200,6 +242,71 @@ public final class ImageCompressConverter {
             }
         }
         return false;
+    }
+
+    /** Otsu 阈值二值化：白底黑字的文档 / 截图转成 1 位黑白，体积最小、文字锐利。 */
+    private static BufferedImage binarize(BufferedImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int[] histogram = new int[256];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                histogram[luminance(image.getRGB(x, y))]++;
+            }
+        }
+        int threshold = otsuThreshold(histogram, width * height);
+        BufferedImage binary = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                binary.setRGB(x, y, luminance(image.getRGB(x, y)) < threshold ? 0x000000 : 0xFFFFFF);
+            }
+        }
+        return binary;
+    }
+
+    private static int otsuThreshold(int[] histogram, int total) {
+        long sum = 0;
+        for (int t = 0; t < 256; t++) {
+            sum += (long) t * histogram[t];
+        }
+        int background = 0;
+        long backgroundSum = 0;
+        double bestVariance = -1;
+        int best = 128;
+        for (int t = 0; t < 256; t++) {
+            background += histogram[t];
+            if (background == 0) {
+                continue;
+            }
+            int foreground = total - background;
+            if (foreground == 0) {
+                break;
+            }
+            backgroundSum += (long) t * histogram[t];
+            double meanBackground = backgroundSum / (double) background;
+            double meanForeground = (sum - backgroundSum) / (double) foreground;
+            double delta = meanBackground - meanForeground;
+            double variance = background * (double) foreground * delta * delta;
+            if (variance > bestVariance) {
+                bestVariance = variance;
+                best = t;
+            }
+        }
+        return best;
+    }
+
+    private static int luminance(int rgb) {
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        return (r * 299 + g * 587 + b * 114) / 1000;
+    }
+
+    /** 写 1 位黑白 PNG：走 JDK 内置 PNG 编码器（灰度 / 索引色 ImageIO 直接支持）。 */
+    private static void writeBinaryPng(BufferedImage binary, Path target) throws IOException {
+        if (!ImageIO.write(binary, "png", target.toFile())) {
+            throw new IOException("当前运行环境没有 PNG 编码器");
+        }
     }
 
     /** 写 JPEG：先铺白底再画，透明区域不会变黑块；质量走 {@link #JPEG_QUALITY}。 */

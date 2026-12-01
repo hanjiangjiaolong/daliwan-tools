@@ -122,6 +122,38 @@ class ImageCompressConverterTest {
     }
 
     @Test
+    @DisplayName("白底黑字的文档/截图：二值化成 1 位 PNG，体积大幅减小")
+    void binarizesDocumentLikeImage(@TempDir Path dir) throws Exception {
+        int w = 1000;
+        int h = 6000;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.setColor(java.awt.Color.WHITE);
+        g.fillRect(0, 0, w, h);
+        g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(java.awt.Color.BLACK);
+        g.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 16));
+        for (int i = 0; i < 110; i++) {
+            g.drawString("The quick brown fox jumps over the lazy dog 0123456789", 20, 40 + i * 52);
+        }
+        g.dispose();
+        Path source = dir.resolve("文档.png");
+        ImageIO.write(img, "png", source.toFile());
+        long original = Files.size(source);
+
+        ImageCompressConverter.Result result = ImageCompressConverter.convert(source);
+
+        assertTrue(result.compressed(), "文档图应二值化变小");
+        assertTrue(result.output().getFileName().toString().endsWith("-压缩.png"));
+        assertTrue(result.compressedBytes() < original);
+        BufferedImage out = ImageIO.read(result.output().toFile());
+        assertEquals(w, out.getWidth());
+        assertEquals(h, out.getHeight());
+        assertEquals(1, out.getColorModel().getPixelSize(), "应是 1 位黑白图");
+    }
+
+    @Test
     @DisplayName("已经很小、压完更大时跳过，不留更大的文件")
     void skipsWhenNoGain(@TempDir Path dir) throws Exception {
         Path source = writeJpeg(dir, "小图.jpg", 120, 120, 0.3f);
