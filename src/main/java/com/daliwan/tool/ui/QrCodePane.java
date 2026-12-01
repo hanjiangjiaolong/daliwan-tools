@@ -38,8 +38,8 @@ import java.util.Locale;
  */
 public class QrCodePane extends VBox {
 
-    /** 识别时图片的最长边：二维码不需要高分辨率，限制尺寸能显著加快大图的解码。 */
-    private static final int MAX_IMAGE_SIDE = 2000;
+    /** 状态栏里识别结果的预览长度，太长会挤掉后面的按钮。 */
+    private static final int PREVIEW_LIMIT = 52;
 
     private final TextArea input = new TextArea();
     private final ImageView preview = new ImageView();
@@ -272,10 +272,10 @@ public class QrCodePane extends VBox {
         }
         String name = file.getName();
         UiKit.setStatus(statusLabel, "正在识别…", false);
-        // 后台加载 + 限制最长边：一张几十 MB 的照片完整解码进内存要几秒且没必要，
-        // 二维码识别对分辨率要求不高，等比压到 2000px 以内更快也更稳
-        Image image = new Image(file.toURI().toString(), MAX_IMAGE_SIDE, MAX_IMAGE_SIDE,
-                true, true, true);
+        // 不能给 Image 传「最长边 2000」当上限：JavaFX 会把小于该尺寸的图片也
+        // 放大到 2000，165×181 的截图会被拉成 1823×2000 并插值糊掉二维码边缘，
+        // 反而识别不出来。这里原样加载，超大图的等比压缩交给 QrCodeService 做。
+        Image image = new Image(file.toURI().toString(), 0, 0, true, false, true);
         image.errorProperty().addListener((obs, oldValue, failed) -> {
             if (Boolean.TRUE.equals(failed)) {
                 UiKit.setStatus(statusLabel, "✗ 图片无法读取：" + name, true);
@@ -294,7 +294,13 @@ public class QrCodePane extends VBox {
             task.setOnSucceeded(event -> {
                 String text = task.getValue();
                 input.setText(text);
-                UiKit.setStatus(statusLabel, "✓ 已识别，" + text.length() + " 字符", false);
+                String status = "✓ 已识别：" + preview(text) + "（" + text.length() + " 字符）";
+                UiKit.setStatus(statusLabel, status, false);
+                // input.setText 会触发防抖重新生成二维码，而 regenerate 会写一次
+                // 「✓ 已生成…」把识别结果冲掉。等防抖跑完再把结果写回来。
+                PauseTransition restore = new PauseTransition(Duration.millis(320));
+                restore.setOnFinished(e -> UiKit.setStatus(statusLabel, status, false));
+                restore.play();
             });
             task.setOnFailed(event -> {
                 Throwable error = task.getException();
@@ -306,6 +312,16 @@ public class QrCodePane extends VBox {
             });
             UiKit.runInBackground(task, "qr-decode");
         });
+    }
+
+    /** 状态栏只放一行，识别结果折成单行并截断，避免长链接把后面的按钮挤没。 */
+    private static String preview(String text) {
+        if (text == null) {
+            return "";
+        }
+        String oneLine = text.replaceAll("\\s+", " ").trim();
+        return oneLine.length() <= PREVIEW_LIMIT
+                ? oneLine : oneLine.substring(0, PREVIEW_LIMIT) + "…";
     }
 
     /** 取出非预乘的 {@code 0xAARRGGBB} 像素，PNG 要求的正是这个约定。 */

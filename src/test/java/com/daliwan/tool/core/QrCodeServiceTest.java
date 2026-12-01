@@ -5,13 +5,24 @@ import com.google.zxing.common.BitMatrix;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class QrCodeServiceTest {
+
+    /** 回归样本：真实发票截图里识别出的内容。 */
+    private static final String INVOICE =
+            "01,32,,25332000000261528283,160000.00,20250620,,F07A";
 
     private String roundTrip(String text, QrCodeService.Level level) throws Exception {
         BitMatrix matrix = QrCodeService.encode(text, 300, level, 2);
@@ -92,5 +103,76 @@ class QrCodeServiceTest {
         withAlpha.getGraphics().drawImage(source, 0, 0, null);
 
         assertEquals("透明背景测试", QrCodeService.decode(withAlpha));
+    }
+
+    // ------------------------------------------------------------ 识别鲁棒性
+
+    @Test
+    @DisplayName("真实发票截图里的小二维码能识别")
+    void decodesRealScreenshot() throws Exception {
+        assertEquals(INVOICE, QrCodeService.decode(resource("qr-invoice-screenshot.png")));
+    }
+
+    @Test
+    @DisplayName("被软件放大 11 倍插值糊掉的截图仍能救回")
+    void decodesBlurredUpscaledScreenshot() throws Exception {
+        // 这张是 JavaFX Image 把 165×181 拉到 1823×2000 后的真实产物。
+        // 旧的「单次 HybridBinarizer」在这里必然失败，靠全局直方图兜回来。
+        assertEquals(INVOICE, QrCodeService.decode(resource("qr-blurred-screenshot.png")));
+    }
+
+    @Test
+    @DisplayName("反色（浅码深底）二维码能识别")
+    void decodesInvertedQrCode() throws Exception {
+        BufferedImage source = MatrixToImageWriter.toBufferedImage(
+                QrCodeService.encode("反色二维码", 300, QrCodeService.Level.MEDIUM, 2));
+        BufferedImage inverted = new BufferedImage(
+                source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                int v = 255 - (source.getRGB(x, y) & 0xFF);
+                inverted.setRGB(x, y, (v << 16) | (v << 8) | v);
+            }
+        }
+        assertEquals("反色二维码", QrCodeService.decode(inverted));
+    }
+
+    @Test
+    @DisplayName("超大图片等比压缩后仍能识别")
+    void decodesOversizedImage() throws Exception {
+        BufferedImage qr = MatrixToImageWriter.toBufferedImage(
+                QrCodeService.encode("大图识别", 300, QrCodeService.Level.MEDIUM, 2));
+        BufferedImage big = new BufferedImage(2600, 2400, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = big.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, big.getWidth(), big.getHeight());
+        g.drawImage(qr, 120, 120, null);
+        g.dispose();
+
+        assertEquals("大图识别", QrCodeService.decode(big));
+    }
+
+    @Test
+    @DisplayName("小图放大用最近邻，边缘不被插值糊掉")
+    void decodesTinyQrCode() throws Exception {
+        BufferedImage qr = MatrixToImageWriter.toBufferedImage(
+                QrCodeService.encode("https://example.com/tiny", 300, QrCodeService.Level.MEDIUM, 2));
+        BufferedImage tiny = new BufferedImage(90, 90, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = tiny.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, 90, 90);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(qr, 0, 0, 90, 90, null);
+        g.dispose();
+
+        assertEquals("https://example.com/tiny", QrCodeService.decode(tiny));
+    }
+
+    private static BufferedImage resource(String name) throws IOException {
+        try (InputStream in = QrCodeServiceTest.class.getResourceAsStream("/" + name)) {
+            assertNotNull(in, "测试资源缺失：" + name);
+            return ImageIO.read(in);
+        }
     }
 }

@@ -111,7 +111,7 @@ java -jar target/daliwan_tool.jar
 | URL 编解码 | 原文 ⇄ 百分号编码（RFC 3986 / 表单） |
 | Unicode | 字符 ⇄ `\uXXXX` |
 | JSON 工具 | JSON ⇄ 格式化 / 压缩 / 树视图 / 表格视图；JSON 数组 → `.xlsx` |
-| 二维码 | 文本 / URL → PNG 二维码；二维码图片 → 文本 |
+| 二维码 | 文本 / URL → PNG 二维码；二维码图片 → 文本（截图、放大糊掉的图、反色码都能读，结果直接显示在状态栏） |
 | 图片信息 | 图片（JPG / PNG / GIF / WebP / BMP / TIFF）→ 去掉元信息的同格式图片（像素不动）；HEIC / ICO / PSD 只读查看 |
 | OCR 识别 | 图片 → 文本 |
 | PDF 拆分合并 | PDF → 按页范围拆成多个；多个 PDF → 合并成一个 |
