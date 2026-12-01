@@ -28,10 +28,14 @@ class PdfToImageConverterTest {
 
     /** 生成一份指定页数的 PDF，每页画一行字（纯空白页也能渲染，但有内容更像真实文件）。 */
     private Path createPdf(Path dir, String name, int pages) throws IOException {
+        return createPdf(dir, name, pages, PDRectangle.A5);
+    }
+
+    private Path createPdf(Path dir, String name, int pages, PDRectangle pageSize) throws IOException {
         Path file = dir.resolve(name);
         try (PDDocument document = new PDDocument()) {
             for (int i = 0; i < pages; i++) {
-                PDPage page = new PDPage(PDRectangle.A5);
+                PDPage page = new PDPage(pageSize);
                 document.addPage(page);
                 try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                     content.beginText();
@@ -154,7 +158,7 @@ class PdfToImageConverterTest {
         Path singlePage = createPdf(dir, "单页.pdf", 1);
 
         int[] one = pngSize(PdfToImageConverter.convert(singlePage, 120).images().get(0));
-        int[] stacked = pngSize(PdfToImageConverter.convertLong(threePages, 120));
+        int[] stacked = pngSize(PdfToImageConverter.convertLong(threePages, 120).get(0));
 
         assertTrue(Math.abs(stacked[0] - one[0]) <= 3,
                 "长图宽应等于单页宽，实际 " + stacked[0] + " vs " + one[0]);
@@ -169,7 +173,7 @@ class PdfToImageConverterTest {
         Path single = createPdf(dir, "一张.pdf", 1);
 
         int[] one = pngSize(PdfToImageConverter.convert(single, 120).images().get(0));
-        int[] stacked = pngSize(PdfToImageConverter.convertLong(many, 120));
+        int[] stacked = pngSize(PdfToImageConverter.convertLong(many, 120).get(0));
 
         assertTrue(Math.abs(stacked[0] - one[0]) <= 3, "长图宽应等于单页宽");
         assertEquals(12.0, (double) stacked[1] / one[1], 0.03,
@@ -180,7 +184,7 @@ class PdfToImageConverterTest {
     @DisplayName("转长图：单页时就是这张图本身，落在 PDF 同目录")
     void longImageOfSinglePage(@TempDir Path dir) throws Exception {
         Path pdf = createPdf(dir, "单页.pdf", 1);
-        Path longImage = PdfToImageConverter.convertLong(pdf, 120);
+        Path longImage = PdfToImageConverter.convertLong(pdf, 120).get(0);
 
         assertEquals(dir.resolve("单页-长图.png"), longImage);
         assertTrue(Files.isRegularFile(longImage));
@@ -195,8 +199,8 @@ class PdfToImageConverterTest {
     @DisplayName("转长图：重名不覆盖，再转一次另起文件名")
     void longImageNeverOverwrites(@TempDir Path dir) throws Exception {
         Path pdf = createPdf(dir, "票据.pdf", 2);
-        Path first = PdfToImageConverter.convertLong(pdf, 120);
-        Path second = PdfToImageConverter.convertLong(pdf, 120);
+        Path first = PdfToImageConverter.convertLong(pdf, 120).get(0);
+        Path second = PdfToImageConverter.convertLong(pdf, 120).get(0);
         assertEquals(dir.resolve("票据-长图.png"), first);
         assertEquals(dir.resolve("票据-长图(1).png"), second);
         assertTrue(Files.isRegularFile(first), "第一次的结果要留着");
@@ -206,11 +210,26 @@ class PdfToImageConverterTest {
     @DisplayName("转长图：分辨率越高，长图越宽越高")
     void longImageDpiScales(@TempDir Path dir) throws Exception {
         Path pdf = createPdf(dir, "dpi.pdf", 2);
-        int[] low = pngSize(PdfToImageConverter.convertLong(pdf, 72));
+        int[] low = pngSize(PdfToImageConverter.convertLong(pdf, 72).get(0));
         Files.delete(dir.resolve("dpi-长图.png"));
-        int[] high = pngSize(PdfToImageConverter.convertLong(pdf, 150));
+        int[] high = pngSize(PdfToImageConverter.convertLong(pdf, 150).get(0));
         assertTrue(high[0] > low[0], "150 DPI 应比 72 DPI 宽");
         assertTrue(high[1] > low[1], "150 DPI 应比 72 DPI 高");
+    }
+
+    @Test
+    @DisplayName("转长图：页数过多时自动切成多张，每张不超过高度上限")
+    void longImageSplitsWhenTooManyPages(@TempDir Path dir) throws Exception {
+        // 每页 300×3000pt，120 DPI 下 500×5000 像素：一张最多 12 页（60000 高），15 页正好两张
+        Path pdf = createPdf(dir, "超长.pdf", 15, new PDRectangle(300, 3000));
+
+        java.util.List<Path> parts = PdfToImageConverter.convertLong(pdf, 120);
+
+        assertEquals(2, parts.size(), "15 页应切成两张");
+        assertTrue(parts.get(0).getFileName().toString().endsWith("-长图-1.png"));
+        assertTrue(parts.get(1).getFileName().toString().endsWith("-长图-2.png"));
+        assertEquals(60000, pngSize(parts.get(0))[1], "第一张放满 12 页");
+        assertEquals(15000, pngSize(parts.get(1))[1], "第二张剩 3 页");
     }
 
     @Test

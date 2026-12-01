@@ -78,9 +78,11 @@ public final class PdfLongImageCommand {
                 if (!Files.isRegularFile(file)) {
                     throw new ConversionException("文件不存在或已被移动");
                 }
-                Path output = PdfToImageConverter.convertLong(file);
-                outcomes.add(new PdfCommand.Outcome(file, output, null));
-                log("[ok] " + file + " -> " + output + "（长图，"
+                List<Path> outputs = PdfToImageConverter.convertLong(file);
+                Path display = outputs.get(0);
+                outcomes.add(new PdfCommand.Outcome(file, display, null));
+                String suffix = outputs.size() == 1 ? "长图" : outputs.size() + " 张长图";
+                log("[ok] " + file + " -> " + display + "（" + suffix + "，"
                         + (System.currentTimeMillis() - startedAt) + " ms)");
             } catch (Exception e) {
                 String message = e.getMessage() == null || e.getMessage().isBlank()

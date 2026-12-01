@@ -151,23 +151,24 @@ public final class PdfToImageConverter {
 
     // ------------------------------------------------------------ 转长图
 
-    /** 按默认分辨率把一份 PDF 的所有页纵向拼成一张长图。 */
-    public static Path convertLong(Path pdf) throws ConversionException {
+    /** 按默认分辨率把一份 PDF 的所有页纵向拼成长图（页数多时自动分成多张）。 */
+    public static List<Path> convertLong(Path pdf) throws ConversionException {
         return convertLong(pdf, LONG_DEFAULT_DPI);
     }
 
     /**
-     * 把所有页纵向拼成一张 PNG。
+     * 把所有页纵向拼成 PNG；页数太多、一张会超过 {@link #LONG_MAX_HEIGHT} 时自动切成多张。
      *
      * <p>页宽不一致时按最大宽度对齐、每页水平居中，两侧留白；背景统一填白。
-     * 拼接要在内存里先开一张整图，所以按 {@link #LONG_PIXEL_BUDGET} 自动降分辨率，
-     * 降到底还放不下就明确报错，不硬撑到 OOM。
+     * 拼接改成逐行流式写盘（见 {@link #writeLongImage}），内存只占一页，页数不再受内存限制；
+     * 真正的约束只有「一张图别太高打不开」，所以按高度上限分段，而不是一味降分辨率或报错。
      *
      * @param pdf 源 PDF
-     * @param dpi 期望分辨率（会按像素预算自动下调）
-     * @return 生成的 PNG 路径（与 PDF 同目录，名称加「-长图」后缀）
+     * @param dpi 期望分辨率
+     * @return 生成的长图路径，按页序排列；一张时是 {@code xxx-长图.png}，
+     *         多张时是 {@code xxx-长图-1.png}、{@code -2.png}…
      */
-    public static Path convertLong(Path pdf, int dpi) throws ConversionException {
+    public static List<Path> convertLong(Path pdf, int dpi) throws ConversionException {
         if (pdf == null || !Files.isRegularFile(pdf)) {
             throw new ConversionException("文件不存在或已被移动");
         }
@@ -186,24 +187,30 @@ public final class PdfToImageConverter {
             if (pages == 0) {
                 throw new ConversionException("这份 PDF 里没有页面");
             }
-            int effectiveDpi = fitDpiForHeight(document, pages, dpi);
+            int effectiveDpi = fitDpiForSinglePage(document, pages, dpi);
             int[] widths = new int[pages];
             int[] heights = new int[pages];
-            int[] startY = new int[pages];
-            int totalHeight = 0;
             int maxWidth = 0;
             for (int index = 0; index < pages; index++) {
                 Size size = pixelSize(document.getPage(index), effectiveDpi);
                 widths[index] = size.width();
                 heights[index] = size.height();
-                startY[index] = totalHeight;
-                totalHeight += size.height();
                 maxWidth = Math.max(maxWidth, size.width());
             }
 
-            Path target = FileNames.uniqueTarget(parent, base + "-长图.png");
-            writeLongImage(document, target, effectiveDpi, widths, heights, startY, maxWidth, totalHeight);
-            return target;
+            List<int[]> groups = splitByHeight(heights);
+            List<Path> outputs = new ArrayList<>(groups.size());
+            for (int g = 0; g < groups.size(); g++) {
+                int from = groups.get(g)[0];
+                int to = groups.get(g)[1];
+                String name = groups.size() == 1
+                        ? base + "-长图.png"
+                        : base + "-长图-" + (g + 1) + ".png";
+                Path target = FileNames.uniqueTarget(parent, name);
+                writeLongImage(document, target, effectiveDpi, widths, heights, maxWidth, from, to);
+                outputs.add(target);
+            }
+            return List.copyOf(outputs);
         } catch (ConversionException alreadyReported) {
             throw alreadyReported;
         } catch (IOException | RuntimeException error) {
@@ -211,62 +218,86 @@ public final class PdfToImageConverter {
         }
     }
 
-    /** 在「总高度上限」内能接受的最大 DPI；连最低 DPI 都放不下才报错。 */
-    private static int fitDpiForHeight(PDDocument document, int pages, int requestedDpi)
+    /** 单页极高时降 DPI，保证每页本身不超过高度上限（A4 正常页不会触发）。 */
+    private static int fitDpiForSinglePage(PDDocument document, int pages, int requestedDpi)
             throws IOException, ConversionException {
         int dpi = requestedDpi;
         while (dpi >= LONG_MIN_DPI) {
-            long totalHeight = 0;
+            boolean fits = true;
             for (int index = 0; index < pages; index++) {
-                totalHeight += pixelSize(document.getPage(index), dpi).height();
+                if (pixelSize(document.getPage(index), dpi).height() > LONG_MAX_HEIGHT) {
+                    fits = false;
+                    break;
+                }
             }
-            if (totalHeight <= LONG_MAX_HEIGHT) {
+            if (fits) {
                 return dpi;
             }
             dpi = (int) Math.floor(dpi * 0.85);
         }
-        long totalHeight = 0;
-        for (int index = 0; index < pages; index++) {
-            totalHeight += pixelSize(document.getPage(index), LONG_MIN_DPI).height();
+        throw new ConversionException("有单页高度超过 " + LONG_MAX_HEIGHT
+                + " 像素，即使降到 " + LONG_MIN_DPI + " DPI 也放不下一张图");
+    }
+
+    /** 按高度上限把连续的页切成若干段，返回每段的 {起始页, 结束页(不含)}。 */
+    private static List<int[]> splitByHeight(int[] heights) {
+        List<int[]> groups = new ArrayList<>();
+        int start = 0;
+        while (start < heights.length) {
+            int end = start;
+            long height = 0;
+            while (end < heights.length && (end == start || height + heights[end] <= LONG_MAX_HEIGHT)) {
+                height += heights[end];
+                end++;
+            }
+            groups.add(new int[]{start, end});
+            start = end;
         }
-        throw new ConversionException("这份 PDF 共 " + pages + " 页，按最低 " + LONG_MIN_DPI
-                + " DPI 纵向拼成一张也有 " + totalHeight + " 像素高（超过 " + LONG_MAX_HEIGHT
-                + "），一张图打开会失败；请分批转换，或改用「转图片」一页一张");
+        return groups;
     }
 
     /**
-     * 逐行流式写长图：按 y 顺序回调，内部只缓存「当前页」，换页时才渲染下一页。
-     * 内存占用是一页加一行，几十页也不会因为整张 {@code int[]} 而 OOM。
+     * 逐行流式写「一段」长图：按 y 顺序回调，内部只缓存「当前页」，换页时才渲染下一页。
+     * 内存占用是一页加一行，段有多长都不影响。
      */
     private static void writeLongImage(PDDocument document, Path target, int dpi,
-            int[] widths, int[] heights, int[] startY, int maxWidth, int totalHeight) throws IOException {
+            int[] widths, int[] heights, int maxWidth, int fromPage, int toPage) throws IOException {
+        int pageCount = toPage - fromPage;
+        int[] pageTop = new int[pageCount];
+        int segmentHeight = 0;
+        for (int slot = 0; slot < pageCount; slot++) {
+            pageTop[slot] = segmentHeight;
+            segmentHeight += heights[fromPage + slot];
+        }
         PDFRenderer renderer = new PDFRenderer(document);
         PngEncoder.RowSource source = new PngEncoder.RowSource() {
-            private int currentIndex = -1;
+            private int currentSlot = -1;
             private BufferedImage current;
 
             @Override
             public void readRow(int y, int[] row) {
-                int index = currentIndex < 0 ? 0 : currentIndex;
-                while (index < startY.length - 1 && y >= startY[index + 1]) {
-                    index++;
+                int slot = currentSlot < 0 ? 0 : currentSlot;
+                while (slot < pageCount - 1 && y >= pageTop[slot + 1]) {
+                    slot++;
                 }
-                if (index != currentIndex) {
+                if (slot != currentSlot) {
+                    int pageIndex = fromPage + slot;
                     try {
-                        BufferedImage rendered = renderer.renderImageWithDPI(index, dpi, ImageType.RGB);
-                        current = fit(rendered, widths[index], heights[index]);
+                        BufferedImage rendered = renderer.renderImageWithDPI(pageIndex, dpi, ImageType.RGB);
+                        current = fit(rendered, widths[pageIndex], heights[pageIndex]);
                     } catch (IOException e) {
                         // RowSource 不声明受检异常，包成运行时异常抛出，外层统一转成 ConversionException
                         throw new RuntimeException(e);
                     }
-                    currentIndex = index;
+                    currentSlot = slot;
                 }
-                int localY = y - startY[index];
-                int x0 = (maxWidth - widths[index]) / 2;
-                current.getRGB(0, localY, widths[index], 1, row, x0, widths[index]);
+                int pageIndex = fromPage + slot;
+                int localY = y - pageTop[slot];
+                int x0 = (maxWidth - widths[pageIndex]) / 2;
+                current.getRGB(0, localY, widths[pageIndex], 1, row, x0, widths[pageIndex]);
             }
         };
-        PngEncoder.write(target, maxWidth, totalHeight, source);
+        PngEncoder.write(target, maxWidth, segmentHeight, source);
     }
 
     /** 渲染尺寸与预估差一两像素时缩放到预估格子，保证页与页严丝合缝。 */
