@@ -49,6 +49,7 @@ public final class ToolSettings {
     private static final String SHELL_SVG_COMMAND_KEY = "shell.svg.menu.command";
     private static final String SHELL_SVG_VERBS_KEY = "shell.svg.menu.verbs";
     private static final String WIN11_CLASSIC_KEY = "shell.win11.classic";
+    private static final String IMAGE_COMPRESS_LEVEL_KEY = "image.compress.level";
     private static final String WINDOW_WIDTH_KEY = "window.width";
     private static final String WINDOW_HEIGHT_KEY = "window.height";
     private static final String WINDOW_MAXIMIZED_KEY = "window.maximized";
@@ -93,6 +94,8 @@ public final class ToolSettings {
     private String shellSvgCommand = "";
     /** SVG 那一组上次写入的菜单项清单，增减一项就要补装。 */
     private String shellSvgVerbs = "";
+    /** 图片压缩强度：high / normal / small，对应 {@code ImageCompressConverter.Level}。 */
+    private String imageCompressLevel = "normal";
     /** 是否把 Win11 的右键菜单换回经典样式，让第三方菜单项直接显示。 */
     private boolean win11ClassicMenu;
     /** 上次退出时的窗口宽度（未最大化的普通态），0 表示还没记过——首次启动走默认比例。 */
@@ -169,6 +172,8 @@ public final class ToolSettings {
                 properties.getProperty(SHELL_SVG_KEY, "false").trim());
         settings.shellSvgCommand = properties.getProperty(SHELL_SVG_COMMAND_KEY, "").trim();
         settings.shellSvgVerbs = properties.getProperty(SHELL_SVG_VERBS_KEY, "").trim();
+        settings.imageCompressLevel = properties.getProperty(
+                IMAGE_COMPRESS_LEVEL_KEY, "normal").trim().toLowerCase(java.util.Locale.ROOT);
         settings.win11ClassicMenu = "true".equalsIgnoreCase(
                 properties.getProperty(WIN11_CLASSIC_KEY, "false").trim());
         settings.windowWidth = parseSize(properties.getProperty(WINDOW_WIDTH_KEY));
@@ -226,6 +231,22 @@ public final class ToolSettings {
     /** 当前被隐藏的功能标识。 */
     public Set<String> hiddenIds() {
         return Set.copyOf(hidden);
+    }
+
+    /** 图片压缩强度：{@code high} / {@code normal} / {@code small}。 */
+    public String imageCompressLevel() {
+        return imageCompressLevel;
+    }
+
+    /** 记录图片压缩强度；非法值忽略，保持原状。 */
+    public void setImageCompressLevel(String level) {
+        if (level == null) {
+            return;
+        }
+        String value = level.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("high".equals(value) || "normal".equals(value) || "small".equals(value)) {
+            this.imageCompressLevel = value;
+        }
     }
 
     /** 是否已在资源管理器右键菜单里注册「转 PDF」。 */
@@ -443,6 +464,7 @@ public final class ToolSettings {
         properties.setProperty(SHELL_SVG_COMMAND_KEY, shellSvgCommand);
         properties.setProperty(SHELL_SVG_VERBS_KEY, shellSvgVerbs);
         properties.setProperty(WIN11_CLASSIC_KEY, Boolean.toString(win11ClassicMenu));
+        properties.setProperty(IMAGE_COMPRESS_LEVEL_KEY, imageCompressLevel);
         if (windowWidth > 0 && windowHeight > 0) {
             properties.setProperty(WINDOW_WIDTH_KEY, Double.toString(windowWidth));
             properties.setProperty(WINDOW_HEIGHT_KEY, Double.toString(windowHeight));

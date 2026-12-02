@@ -49,7 +49,7 @@ java -jar target/daliwan_tool.jar
 | 工具 | 二维码 | 生成 · 识别 |
 | 工具 | 文本比对 | 左右分屏 · 行内高亮（Myers 差分） |
 | 工具 | 图片信息 | EXIF 查看 · 去除元信息 |
-| 工具 | 图片压缩 | 不透明图转 JPEG、带透明保留 PNG，超大先缩到 4096，可挂右键 |
+| 工具 | 图片压缩 | 文档 / 截图压成索引色 PNG（文字更锐利）、照片转 JPEG，三档强度可选，可挂右键 |
 | 工具 | OCR 识别 | 图片文字提取（内置 RapidOCR） |
 | 摘要 | 哈希摘要 | MD5 · SHA-1/256/384/512，支持大文件 |
 | 加密 | 对称加密 | AES · DES · 3DES |
@@ -92,7 +92,7 @@ java -jar target/daliwan_tool.jar
 | Excel 系 `.xls` `.xlsx` `.xlsm` `.xlsb` `.ods` | PDF | 同上 |
 | PPT 系 `.ppt` `.pptx` `.pptm` `.pps` `.ppsx` `.odp` | PDF | 同上 |
 | 图片 `.png` `.jpg` `.jpeg` `.bmp` `.gif` `.tif` `.tiff` | PDF（单张同名；多选合成 `图片合集.pdf`） | 右键「大力丸 ▸ 图片转 PDF」 |
-| 图片 `.png` `.jpg` `.jpeg` `.bmp` `.tif` `.tiff` | 压缩后的 JPG / PNG（不透明转 JPEG，带透明保 PNG，超大先缩到 4096） | 右键「大力丸 ▸ 压缩图片」 |
+| 图片 `.png` `.jpg` `.jpeg` `.bmp` `.tif` `.tiff` | 压缩后的 JPG / PNG（文档量化成索引色、照片转 JPEG，超大先缩到 4096；强度在设置页选） | 右键「大力丸 ▸ 压缩图片」 |
 | `.pdf` | Word `.docx` | 右键「大力丸 ▸ 转 Word」 |
 | `.pdf` | Excel `.xlsx`（自动滤掉背景水印、合并折行、版本号保留原样，整篇一张表、跨页续表） | 右键「大力丸 ▸ 转 Excel」 |
 | `.pdf` | PPT `.pptx` | 右键「大力丸 ▸ 转 PPT」 |
@@ -142,7 +142,7 @@ java -jar target/daliwan_tool.jar
 ## 测试与文档
 
 ```bash
-mvn test        # 468 个单元测试，core 层不引用 JavaFX，可脱离界面跑
+mvn test        # 539 个单元测试，core 层不引用 JavaFX，可脱离界面跑
 ```
 
 | 文档 | 内容 |

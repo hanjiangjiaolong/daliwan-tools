@@ -32,6 +32,8 @@ public final class PngEncoder {
     /** 颜色类型 6 = 真彩色 + alpha；位深固定 8；压缩方式与隔行方式固定为 0。 */
     private static final byte BIT_DEPTH = 8;
     private static final byte COLOR_TYPE_RGBA = 6;
+    /** 颜色类型 3 = 索引色，配合 PLTE 调色板块使用。 */
+    private static final byte COLOR_TYPE_INDEXED = 3;
 
     private PngEncoder() {
     }
@@ -154,8 +156,136 @@ public final class PngEncoder {
         }
     }
 
-    /** 把攒下的压缩数据作为一个 IDAT 块写出并清空。 */
-    private static void flushIdat(OutputStream out, ByteArrayOutputStream pending) throws IOException {
+    /**
+     * 逐行提供索引色像素的回调，用于流式编码索引色 PNG。
+     *
+     * <p>实现方把第 {@code y} 行的 {@code width} 个调色板下标写进 {@code row}。数组会被复用。
+     */
+    @FunctionalInterface
+    public interface IndexRowSource {
+        void readRow(int y, byte[] row);
+    }
+
+    /**
+     * 流式编码<b>索引色</b> PNG（8 位下标 + PLTE 调色板）。
+     *
+     * <p>同样内容的索引色图比真彩图小得多：每个像素只占 1 字节，文字、表格这类
+     * 大面积纯色的图几乎就是「整行重复字节」，deflate 能压到真彩图的几分之一。
+     * 文档扫描件、长截图正是这种形态。
+     *
+     * <p>每行在「不过滤 / Sub / Up」三种里挑残差绝对值之和最小的那个，这是 PNG
+     * 编码器的常规做法；对索引色图而言，Up（与上一行相减）在整片空白区域收益最大。
+     *
+     * @param file     目标文件
+     * @param width    宽
+     * @param height   高
+     * @param palette  调色板，每项 {@code 0xRRGGBB}，长度 1~256
+     * @param source   逐行下标来源
+     */
+    public static void writeIndexed(Path file, int width, int height,
+                                    int[] palette, IndexRowSource source) throws IOException {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("尺寸非法：" + width + "×" + height);
+        }
+        if (palette == null || palette.length == 0 || palette.length > 256) {
+            throw new IllegalArgumentException("调色板需要 1~256 项");
+        }
+        if (source == null) {
+            throw new IllegalArgumentException("缺少像素来源");
+        }
+        // 用默认压缩级别：最高级别实测只小 3%，耗时却是三倍，不划算
+        Deflater deflater = new Deflater(Deflater.DEFAULT_COMPRESSION);
+        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(file), 1 << 16)) {
+            out.write(SIGNATURE);
+
+            byte[] ihdr = new byte[13];
+            putInt(ihdr, 0, width);
+            putInt(ihdr, 4, height);
+            ihdr[8] = BIT_DEPTH;
+            ihdr[9] = COLOR_TYPE_INDEXED;
+            writeChunk(out, "IHDR", ihdr, ihdr.length);
+
+            byte[] plte = new byte[palette.length * 3];
+            for (int i = 0; i < palette.length; i++) {
+                plte[i * 3] = (byte) (palette[i] >>> 16);
+                plte[i * 3 + 1] = (byte) (palette[i] >>> 8);
+                plte[i * 3 + 2] = (byte) palette[i];
+            }
+            writeChunk(out, "PLTE", plte, plte.length);
+
+            byte[] row = new byte[width];
+            byte[] previous = new byte[width];
+            byte[] line = new byte[width + 1];
+            byte[] candidate = new byte[width];
+            byte[] buffer = new byte[1 << 16];
+            ByteArrayOutputStream pending = new ByteArrayOutputStream(1 << 20);
+            for (int y = 0; y < height; y++) {
+                Arrays.fill(row, (byte) 0);
+                source.readRow(y, row);
+                line[0] = (byte) 0; // 下面 bestFilter 会改写
+                bestFilter(row, previous, width, candidate, line);
+                deflater.setInput(line);
+                while (!deflater.needsInput()) {
+                    int count = deflater.deflate(buffer);
+                    if (count > 0) {
+                        pending.write(buffer, 0, count);
+                    }
+                }
+                if (pending.size() >= (1 << 20)) {
+                    flushIdat(out, pending);
+                }
+                System.arraycopy(row, 0, previous, 0, width);
+            }
+            deflater.finish();
+            while (!deflater.finished()) {
+                int count = deflater.deflate(buffer);
+                if (count > 0) {
+                    pending.write(buffer, 0, count);
+                }
+            }
+            flushIdat(out, pending);
+            writeChunk(out, "IEND", new byte[0], 0);
+        } finally {
+            deflater.end();
+        }
+    }
+
+    /**
+     * 选一种过滤方式并把它写进 {@code line}（下标 0 为过滤类型，之后是过滤后的数据）。
+     *
+     * @return 选中的过滤类型
+     */
+    private static int bestFilter(byte[] row, byte[] previous, int width,
+                                  byte[] candidate, byte[] line) {
+        int bestType = 0;
+        long bestSum = Long.MAX_VALUE;
+        for (int type = 0; type <= 2; type++) {
+            long sum = 0;
+            for (int x = 0; x < width; x++) {
+                int raw = row[x] & 0xFF;
+                int value;
+                if (type == 0) {
+                    value = raw;
+                } else if (type == 1) {
+                    int left = x == 0 ? 0 : row[x - 1] & 0xFF;
+                    value = (raw - left) & 0xFF;
+                } else {
+                    value = (raw - (previous[x] & 0xFF)) & 0xFF;
+                }
+                candidate[x] = (byte) value;
+                sum += value < 128 ? value : 256 - value;
+            }
+            if (sum < bestSum) {
+                bestSum = sum;
+                bestType = type;
+                line[0] = (byte) type;
+                System.arraycopy(candidate, 0, line, 1, width);
+            }
+        }
+        return bestType;
+    }
+
+    /** 把攒下的压缩数据作为一个 IDAT 块写出并清空。 */    private static void flushIdat(OutputStream out, ByteArrayOutputStream pending) throws IOException {
         if (pending.size() == 0) {
             return;
         }

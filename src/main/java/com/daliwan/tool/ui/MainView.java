@@ -1,6 +1,7 @@
 package com.daliwan.tool.ui;
 
 import com.daliwan.tool.core.ToolSettings;
+import com.daliwan.tool.core.doc.ImageCompressConverter;
 import com.daliwan.tool.core.shell.AppLauncher;
 import com.daliwan.tool.core.shell.ContextMenuIntegration;
 import com.daliwan.tool.core.shell.Win11Menu;
@@ -96,6 +97,8 @@ public class MainView extends BorderPane {
     private static final String SHELL_CSV_OPTION = "shell.csv";
     /** 设置页里「SVG 转 ICO 右键菜单」开关的标识。 */
     private static final String SHELL_SVG_OPTION = "shell.svg";
+    /** 设置页里「图片压缩强度」的标识。 */
+    private static final String IMAGE_LEVEL_OPTION = "image.level";
 
     /** 设置页里「Win11 经典右键菜单」开关的标识。 */
     private static final String WIN11_MENU_OPTION = "win11.classic";
@@ -607,7 +610,8 @@ public class MainView extends BorderPane {
             return;
         }
         if (settingsPane == null) {
-            settingsPane = new SettingsPane(this::settingItems, this::settingOptions, this::finishSettings);
+            settingsPane = new SettingsPane(this::settingItems, this::settingOptions,
+                    this::settingChoices, this::finishSettings);
         }
         settingsReturnId = currentId;
         settingsPane.reload(settings.file().toString());
@@ -722,6 +726,22 @@ public class MainView extends BorderPane {
         return options;
     }
 
+    /** 提供给设置页的「几选一」设置项。 */
+    private List<SettingsPane.ChoiceOption> settingChoices() {
+        List<SettingsPane.Choice> levels = new ArrayList<>();
+        for (ImageCompressConverter.Level level : ImageCompressConverter.Level.values()) {
+            levels.add(new SettingsPane.Choice(level.name().toLowerCase(java.util.Locale.ROOT),
+                    level.label()));
+        }
+        return List.of(new SettingsPane.ChoiceOption(IMAGE_LEVEL_OPTION, "图片压缩",
+                "压缩强度",
+                "右键「压缩图片」时用这一档。文档、截图先量化成索引色再压（文字比 JPEG 更锐利），"
+                        + "照片按质量重编码",
+                settings.imageCompressLevel(), levels, "normal",
+                "高质量：几乎看不出差别；标准：体积约为原来的四分之一；"
+                        + "小体积：照片会缩到长边 2560、颜色更少，细节明显有损失"));
+    }
+
     /** 设置页结束：保存则写配置并重建导航，随后回到进入前的页面。 */
     private void finishSettings(boolean save) {
         if (save) {
@@ -755,6 +775,11 @@ public class MainView extends BorderPane {
             boolean win11Wanted = Boolean.TRUE.equals(
                     settingsPane.optionSnapshot().get(WIN11_MENU_OPTION));
             boolean win11Changed = win11Wanted != settings.win11ClassicMenu();
+
+            String levelWanted = settingsPane.choiceSnapshot().get(IMAGE_LEVEL_OPTION);
+            if (levelWanted != null) {
+                settings.setImageCompressLevel(levelWanted);
+            }
             saveQuietly();
             rebuildNav();
             if (pdfChanged) {

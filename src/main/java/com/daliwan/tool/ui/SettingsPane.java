@@ -3,6 +3,7 @@ package com.daliwan.tool.ui;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -60,8 +61,34 @@ public class SettingsPane extends StackPane {
                          boolean selected, boolean available, String note) {
     }
 
+    /**
+     * 多选一设置项里的一个候选值。
+     *
+     * @param id    稳定标识（写进配置的值）
+     * @param label 显示名称
+     */
+    public record Choice(String id, String label) {
+    }
+
+    /**
+     * 一个「几选一」设置项（例如图片压缩强度）。
+     *
+     * @param id        稳定标识
+     * @param group     分组名
+     * @param title     显示名称
+     * @param hint      说明
+     * @param selected  当前选中的候选值标识
+     * @param choices   候选值
+     * @param def       恢复默认值时的选中项
+     * @param note      补充说明，可为空
+     */
+    public record ChoiceOption(String id, String group, String title, String hint,
+                               String selected, List<Choice> choices, String def, String note) {
+    }
+
     private final Supplier<List<Item>> source;
     private final Supplier<List<Option>> optionSource;
+    private final Supplier<List<ChoiceOption>> choiceSource;
     private final Consumer<Boolean> onFinish;
     private final VBox page = new VBox();
     private final VBox body = new VBox(2);
@@ -69,6 +96,7 @@ public class SettingsPane extends StackPane {
     private final StackPane overlay = new StackPane();
     private final Map<String, ToggleSwitch> switches = new LinkedHashMap<>();
     private final Map<String, ToggleSwitch> optionSwitches = new LinkedHashMap<>();
+    private final Map<String, ComboBox<Choice>> choiceBoxes = new LinkedHashMap<>();
     private final Label pathLabel = new Label();
     /** 配置文件路径，还原默认值后要再显示出来。 */
     private String configPath = "";
@@ -78,7 +106,7 @@ public class SettingsPane extends StackPane {
      * @param onFinish 结束回调：true 表示保存，false 表示取消或返回
      */
     public SettingsPane(Supplier<List<Item>> source, Consumer<Boolean> onFinish) {
-        this(source, List::of, onFinish);
+        this(source, List::of, List::of, onFinish);
     }
 
     /**
@@ -88,8 +116,20 @@ public class SettingsPane extends StackPane {
      */
     public SettingsPane(Supplier<List<Item>> source, Supplier<List<Option>> optionSource,
                         Consumer<Boolean> onFinish) {
+        this(source, optionSource, List::of, onFinish);
+    }
+
+    /**
+     * @param source       提供当前导航配置
+     * @param optionSource 提供系统集成开关
+     * @param choiceSource 提供「几选一」设置项
+     * @param onFinish     结束回调：true 表示保存，false 表示取消或返回
+     */
+    public SettingsPane(Supplier<List<Item>> source, Supplier<List<Option>> optionSource,
+                        Supplier<List<ChoiceOption>> choiceSource, Consumer<Boolean> onFinish) {
         this.source = source;
         this.optionSource = optionSource;
+        this.choiceSource = choiceSource;
         this.onFinish = onFinish;
 
         getStyleClass().add("settings-page");
@@ -177,6 +217,7 @@ public class SettingsPane extends StackPane {
         body.getChildren().clear();
         switches.clear();
         optionSwitches.clear();
+        choiceBoxes.clear();
 
         Label intro = new Label("关掉的页面不会消失，会收进左侧底部的「更多」里，随时还能点开；"
                 + "底部的「恢复默认」可以一键全部打开。");
@@ -202,6 +243,16 @@ public class SettingsPane extends StackPane {
                 lastGroup = option.group();
             }
             card.getChildren().add(buildOptionRow(option, card.getChildren().isEmpty()));
+        }
+
+        lastGroup = null;
+        card = null;
+        for (ChoiceOption choice : choiceSource.get()) {
+            if (!choice.group().equals(lastGroup)) {
+                card = startGroup(choice.group(), lastGroup == null && switches.isEmpty());
+                lastGroup = choice.group();
+            }
+            card.getChildren().add(buildChoiceRow(choice, card.getChildren().isEmpty()));
         }
 
         // 还原默认值在页脚，跟「取消 / 保存」放在一起，这里不再单独起一组；
@@ -264,6 +315,54 @@ public class SettingsPane extends StackPane {
         return row;
     }
 
+    private HBox buildChoiceRow(ChoiceOption option, boolean first) {
+        Label name = new Label(option.title());
+        name.getStyleClass().add("settings-row-title");
+        Label hint = new Label(option.hint());
+        hint.getStyleClass().add("settings-row-hint");
+        hint.setWrapText(true);
+
+        VBox text = new VBox(1, name, hint);
+        if (option.note() != null && !option.note().isBlank()) {
+            Label note = new Label(option.note());
+            note.getStyleClass().add("settings-row-hint");
+            note.setWrapText(true);
+            text.getChildren().add(note);
+        }
+        HBox.setHgrow(text, Priority.ALWAYS);
+
+        ComboBox<Choice> box = new ComboBox<>();
+        box.getItems().addAll(option.choices());
+        box.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(Choice choice) {
+                return choice == null ? "" : choice.label();
+            }
+
+            @Override
+            public Choice fromString(String label) {
+                return option.choices().stream()
+                        .filter(choice -> choice.label().equals(label))
+                        .findFirst().orElse(null);
+            }
+        });
+        box.setPrefWidth(150);
+        box.getStyleClass().add("settings-choice");
+        option.choices().stream()
+                .filter(choice -> choice.id().equals(option.selected()))
+                .findFirst()
+                .ifPresent(box::setValue);
+        choiceBoxes.put(option.id(), box);
+
+        HBox row = new HBox(12, text, box);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("settings-row");
+        if (!first) {
+            row.getStyleClass().add("settings-row-separated");
+        }
+        return row;
+    }
+
     /**
      * 把所有开关恢复成初始状态：导航项全开、系统集成全关。
      *
@@ -274,6 +373,16 @@ public class SettingsPane extends StackPane {
     public void resetToDefaults() {
         switches.values().forEach(toggle -> toggle.setSelected(true));
         optionSwitches.values().forEach(toggle -> toggle.setSelected(false));
+        for (ChoiceOption option : choiceSource.get()) {
+            ComboBox<Choice> box = choiceBoxes.get(option.id());
+            if (box == null) {
+                continue;
+            }
+            option.choices().stream()
+                    .filter(choice -> choice.id().equals(option.def()))
+                    .findFirst()
+                    .ifPresent(box::setValue);
+        }
         pathLabel.setText("已还原为默认值，点「保存」后生效 · 配置文件：" + configPath);
         pathLabel.getStyleClass().setAll("settings-path");
     }
@@ -347,6 +456,18 @@ public class SettingsPane extends StackPane {
     public Map<String, Boolean> optionSnapshot() {
         Map<String, Boolean> values = new LinkedHashMap<>();
         optionSwitches.forEach((id, toggle) -> values.put(id, toggle.isSelected()));
+        return values;
+    }
+
+    /** 当前各「几选一」设置项的选中值。 */
+    public Map<String, String> choiceSnapshot() {
+        Map<String, String> values = new LinkedHashMap<>();
+        choiceBoxes.forEach((id, box) -> {
+            Choice choice = box.getValue();
+            if (choice != null) {
+                values.put(id, choice.id());
+            }
+        });
         return values;
     }
 }

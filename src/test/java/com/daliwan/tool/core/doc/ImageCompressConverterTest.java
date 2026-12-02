@@ -154,6 +154,101 @@ class ImageCompressConverterTest {
     }
 
     @Test
+    @DisplayName("彩色文档（白底 + 红章）：走索引色 PNG，颜色保留、比 JPEG 小")
+    void indexesColoredDocument(@TempDir Path dir) throws Exception {
+        int w = 900;
+        int h = 4000;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, w, h);
+        g.setColor(Color.BLACK);
+        g.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 16));
+        for (int i = 0; i < 70; i++) {
+            g.drawString("The quick brown fox jumps over the lazy dog 0123456789", 20, 40 + i * 52);
+        }
+        g.setColor(new Color(200, 30, 40));
+        g.fillOval(w - 220, h - 300, 200, 200);
+        g.dispose();
+        Path source = dir.resolve("报告.png");
+        ImageIO.write(img, "png", source.toFile());
+
+        ImageCompressConverter.Result result = ImageCompressConverter.convert(source,
+                ImageCompressConverter.Level.NORMAL);
+
+        assertTrue(result.compressed());
+        assertTrue(result.output().getFileName().toString().endsWith("-压缩.png"),
+                "文档类应当输出 PNG，而不是 JPEG");
+        BufferedImage out = ImageIO.read(result.output().toFile());
+        assertEquals(8, out.getColorModel().getPixelSize(), "索引色是 8 位下标");
+        assertTrue(out.getColorModel() instanceof java.awt.image.IndexColorModel);
+
+        // 印章还在：右下角那块应当有偏红的像素
+        int rgb = out.getRGB(w - 120, h - 200);
+        int r = (rgb >> 16) & 0xFF;
+        int gg = (rgb >> 8) & 0xFF;
+        assertTrue(r - gg > 40, "红色印章应保留颜色，实际 " + Integer.toHexString(rgb));
+
+        // 文档图走索引色应该比 JPEG 更省：这正是绕开 JPEG 的理由
+        Path jpeg = dir.resolve("对照.jpg");
+        java.awt.image.BufferedImage canvas = new java.awt.image.BufferedImage(
+                w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        Graphics2D painter = canvas.createGraphics();
+        painter.drawImage(img, 0, 0, null);
+        painter.dispose();
+        ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+        try (ImageOutputStream stream = ImageIO.createImageOutputStream(jpeg.toFile())) {
+            writer.setOutput(stream);
+            ImageWriteParam param = writer.getDefaultWriteParam();
+            param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            param.setCompressionQuality(0.82f);
+            writer.write(null, new IIOImage(canvas, null, null), param);
+        } finally {
+            writer.dispose();
+        }
+        assertTrue(result.compressedBytes() < Files.size(jpeg),
+                "索引色 PNG（" + result.compressedBytes() + "）应比 JPEG（" + Files.size(jpeg) + "）更小");
+    }
+
+    @Test
+    @DisplayName("压缩档位：小体积比高质量更小，内容仍是同一张图")
+    void levelsTradeSizeForQuality(@TempDir Path dir) throws Exception {
+        int w = 600;
+        int h = 3000;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, w, h);
+        java.util.Random random = new java.util.Random(3);
+        g.setColor(new Color(40, 90, 180));
+        for (int i = 0; i < 400; i++) {
+            g.fillRect(random.nextInt(w), random.nextInt(h), 40, 8);
+        }
+        g.dispose();
+        Path source = dir.resolve("彩图.png");
+        ImageIO.write(img, "png", source.toFile());
+
+        ImageCompressConverter.Result high = ImageCompressConverter.convert(source,
+                ImageCompressConverter.Level.HIGH);
+        ImageCompressConverter.Result small = ImageCompressConverter.convert(source,
+                ImageCompressConverter.Level.SMALL);
+
+        assertTrue(high.compressed() && small.compressed());
+        assertTrue(small.compressedBytes() <= high.compressedBytes(),
+                "小体积不该比高质量更大：" + small.compressedBytes() + " vs " + high.compressedBytes());
+        assertEquals(w, ImageIO.read(small.output().toFile()).getWidth(), "长图不缩宽度");
+    }
+
+    @Test
+    @DisplayName("档位名字解析：认不出的回落成标准，大小写与空格都放过")
+    void parsesLevelNames() {
+        assertEquals(ImageCompressConverter.Level.SMALL, ImageCompressConverter.Level.parse("small"));
+        assertEquals(ImageCompressConverter.Level.HIGH, ImageCompressConverter.Level.parse(" HIGH "));
+        assertEquals(ImageCompressConverter.Level.NORMAL, ImageCompressConverter.Level.parse("超大"));
+        assertEquals(ImageCompressConverter.Level.NORMAL, ImageCompressConverter.Level.parse(null));
+    }
+
+    @Test
     @DisplayName("已经很小、压完更大时跳过，不留更大的文件")
     void skipsWhenNoGain(@TempDir Path dir) throws Exception {
         Path source = writeJpeg(dir, "小图.jpg", 120, 120, 0.3f);

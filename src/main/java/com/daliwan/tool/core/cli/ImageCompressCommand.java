@@ -1,5 +1,6 @@
 package com.daliwan.tool.core.cli;
 
+import com.daliwan.tool.core.ToolSettings;
 import com.daliwan.tool.core.doc.ConversionException;
 import com.daliwan.tool.core.doc.ImageCompressConverter;
 import com.daliwan.tool.core.ipc.InstanceBridge;
@@ -38,18 +39,65 @@ public final class ImageCompressCommand {
         return false;
     }
 
+    /**
+     * 取本次要用的压缩级别：命令行显式给了就按命令行的，否则读设置页里选的那一档。
+     *
+     * <p>右键菜单的命令行是安装时写进注册表的，不该为了换一档压缩重写注册表，
+     * 所以默认档位放在 {@code settings.properties} 里每次现读。
+     */
+    static ImageCompressConverter.Level levelOf(String[] args) {
+        if (args != null) {
+            for (int i = 0; i < args.length; i++) {
+                String argument = args[i];
+                String value = null;
+                if (argument.startsWith(ImageCompressConverter.LEVEL_FLAG + "=")) {
+                    value = argument.substring(ImageCompressConverter.LEVEL_FLAG.length() + 1);
+                } else if (ImageCompressConverter.LEVEL_FLAG.equals(argument) && i + 1 < args.length) {
+                    value = args[i + 1];
+                }
+                if (value != null) {
+                    return ImageCompressConverter.Level.parse(value);
+                }
+            }
+        }
+        return ImageCompressConverter.Level.parse(ToolSettings.load().imageCompressLevel());
+    }
+
     /** 执行一次右键菜单压缩，结束后不返回 JavaFX。 */
     public static void run(String[] args) {
-        List<Path> files = PdfCommand.collect(args);
+        List<Path> files = PdfCommand.collect(stripLevelArgs(args));
         if (files.isEmpty()) {
             PdfResultDialog.show(List.of(), "没有收到要压缩的图片");
             return;
         }
+        ImageCompressConverter.Level level = levelOf(args);
         if (InstanceBridge.forward(ImageCompressConverter.FLAG, files)) {
-            log("[delegate] " + files.size() + " 张图片交给已运行的实例（后台压缩）");
+            log("[delegate] " + files.size() + " 张图片交给已运行的实例（后台压缩，档位 " + level + "）");
             return;
         }
-        convert(files);
+        convert(files, level);
+    }
+
+    /**
+     * 去掉 {@code --compress-level small} 这类带值的开关，免得档位名被当成图片路径。
+     */
+    static String[] stripLevelArgs(String[] args) {
+        if (args == null) {
+            return new String[0];
+        }
+        List<String> kept = new ArrayList<>(args.length);
+        for (int i = 0; i < args.length; i++) {
+            String argument = args[i];
+            if (argument.startsWith(ImageCompressConverter.LEVEL_FLAG + "=")) {
+                continue;
+            }
+            if (ImageCompressConverter.LEVEL_FLAG.equals(argument)) {
+                i++; // 跳过紧跟其后的档位名
+                continue;
+            }
+            kept.add(argument);
+        }
+        return kept.toArray(new String[0]);
     }
 
     /**
@@ -59,13 +107,14 @@ public final class ImageCompressCommand {
         if (files == null || files.isEmpty()) {
             return;
         }
-        Thread worker = new Thread(() -> convert(files), "image-compress");
+        ImageCompressConverter.Level level = levelOf(null);
+        Thread worker = new Thread(() -> convert(files, level), "image-compress");
         worker.setDaemon(true);
         worker.start();
     }
 
     /** 逐张压缩并弹一张结果卡片；不碰任何窗口状态。 */
-    private static void convert(List<Path> files) {
+    private static void convert(List<Path> files, ImageCompressConverter.Level level) {
         List<PdfCommand.Outcome> outcomes = new ArrayList<>(files.size());
         for (Path file : files) {
             long startedAt = System.currentTimeMillis();
@@ -73,12 +122,12 @@ public final class ImageCompressCommand {
                 if (!Files.isRegularFile(file)) {
                     throw new ConversionException("文件不存在或已被移动");
                 }
-                ImageCompressConverter.Result result = ImageCompressConverter.convert(file);
+                ImageCompressConverter.Result result = ImageCompressConverter.convert(file, level);
                 if (result.compressed()) {
                     outcomes.add(new PdfCommand.Outcome(file, result.output(), null));
                     log("[ok] " + file + " -> " + result.output()
                             + "（" + human(result.originalBytes()) + " → " + human(result.compressedBytes())
-                            + "，- " + result.savedPercent() + "%，"
+                            + "，- " + result.savedPercent() + "%，" + level.label() + "，"
                             + (System.currentTimeMillis() - startedAt) + " ms)");
                 } else {
                     outcomes.add(new PdfCommand.Outcome(file, null,

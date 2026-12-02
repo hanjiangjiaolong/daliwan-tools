@@ -244,6 +244,24 @@ class ToolSettingsTest {
     }
 
     @Test
+    @DisplayName("图片压缩档位：默认标准、非法值忽略、能往返保存")
+    void persistsImageCompressLevel(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("settings.properties");
+
+        ToolSettings settings = ToolSettings.load(file);
+        assertEquals("normal", settings.imageCompressLevel(), "没设置过就是标准档");
+
+        settings.setImageCompressLevel("small");
+        assertEquals("small", settings.imageCompressLevel());
+        settings.setImageCompressLevel("超大");
+        assertEquals("small", settings.imageCompressLevel(), "认不出的值不该覆盖已有设置");
+        settings.save();
+
+        assertEquals("small", ToolSettings.load(file).imageCompressLevel());
+        assertTrue(Files.readString(file).contains("image.compress.level=small"));
+    }
+
+    @Test
     @DisplayName("非法主题值被忽略，保留原值")
     void ignoresUnknownTheme(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("settings.properties");
