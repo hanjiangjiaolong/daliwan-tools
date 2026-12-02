@@ -17,10 +17,13 @@ import com.daliwan.tool.core.doc.ImageToPdfConverter;
 import com.daliwan.tool.core.doc.PdfCompressConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.ipc.InstanceBridge;
+import com.daliwan.tool.core.license.LicenseManager;
+import com.daliwan.tool.ui.LicenseDialog;
 import com.daliwan.tool.ui.MainView;
 import com.daliwan.tool.ui.ThemeManager;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
@@ -65,6 +68,9 @@ public class DaliwanApplication extends Application {
     /** 普通态（非最大化）下的窗口尺寸；最大化时 JavaFX 读不到还原尺寸，靠监听器持续记录。 */
     private double normalWidth;
     private double normalHeight;
+
+    /** 授权窗是否已弹出，避免连点多个文件时叠出多个窗口。 */
+    private volatile boolean licenseDialogOpen;
 
     @Override
     public void start(Stage stage) {
@@ -154,6 +160,11 @@ public class DaliwanApplication extends Application {
         // 窗口开着时，右键请求并到这个实例，但只在后台转：不切页、不前置、不抢焦点，
         // 结果照旧用独立卡片，和程序没开时看到的一模一样
         bridge = InstanceBridge.start(request -> {
+            // 试用在窗口开着时到期：先让用户激活，本次请求不执行
+            if (!LicenseManager.system().status().usable()) {
+                showLicenseDialog();
+                return;
+            }
             if (PdfCommand.FLAG.equals(request.flag())) {
                 PdfCommand.convertAsync(request.files());
             } else if (PdfToImageConverter.FLAG.equals(request.flag())) {
@@ -216,6 +227,23 @@ public class DaliwanApplication extends Application {
 
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    /**
+     * 在主窗口上弹授权窗；同一时间只留一个，激活或关闭后放开。
+     */
+    private void showLicenseDialog() {
+        if (licenseDialogOpen) {
+            return;
+        }
+        licenseDialogOpen = true;
+        Platform.runLater(() -> {
+            try {
+                LicenseDialog.show(stage, false);
+            } finally {
+                licenseDialogOpen = false;
+            }
+        });
     }
 
     /**

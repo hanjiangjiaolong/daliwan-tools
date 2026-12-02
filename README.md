@@ -1,6 +1,6 @@
 # 大力丸（DaLiWan）
 
-一个**本地运行**的桌面工具箱：哈希摘要、JSON 处理、MyBatis 日志还原 SQL、编码转换、对称/非对称加密、二维码、文本比对、图片元数据与 OCR、Office / 图片 / CSV / AVIF / SVG / PDF 之间的格式互转（27 种源扩展名），以及 Windows 更新开关。不联网、不上传任何内容、不依赖第三方服务。
+一个**本地运行**的桌面工具箱：哈希摘要、JSON 处理、MyBatis 日志还原 SQL、编码转换、对称/非对称加密、二维码、文本比对、图片元数据与 OCR、Office / 图片 / CSV / AVIF / SVG / PDF 之间的格式互转（27 种源扩展名），以及 Windows 更新开关。首次启动自动开始 30 天试用，到期凭机器码激活；不联网、不上传任何内容、不依赖第三方服务。
 
 **Apache-2.0** 开源 ｜ JavaFX 25 界面 ｜ 构建与运行需 **JDK 25** ｜ 绿色版自带运行时，目标机器不用装 Java
 
@@ -30,6 +30,18 @@ java -jar target/daliwan_tool.jar
 需要 JDK 25 与 Maven 3.9+（Office 转换引擎按 Java 25 编译）。
 
 **打包**：`build-jpackage.bat`（加 `nopause` 参数可无人值守），产物在 `dist/daliwan_tool/` 与 `release/`。
+
+### 试用与激活
+
+首次启动自动开始 **30 天免费试用**，试用期内功能不受限制；剩余天数、到期日和机器码都在「关于 ▸ 授权管理」里。试用到期后，主界面和右键转换都会先弹授权窗，输入注册码才能继续。
+
+- 注册码与当前机器的**设备指纹**绑定：`MachineGuid`（安装系统时生成）+ 系统盘卷序列号，合成 32 位机器码。
+- 注册码 = 机器码的**双重 MD5**（第一遍小写、第二遍大写），按 `XXXX-XXXX-XXXX-XXXX` 输入。一台机器一个码，换机后需要重新签发。
+- 全程离线校验，不联网、不上传机器信息；授权状态保存在 `~/.daliwan/license.properties`。
+- 查看机器码：`大力丸.exe --license-status`；激活：`大力丸.exe --license-activate "XXXX-XXXX-XXXX-XXXX"`。这两个命令在试用结束后仍可用。
+- 维护者签发注册码：`tools/license-code.bat "机器码"`。
+
+> 试用记录跟着用户目录走，删除 `~/.daliwan/license.properties` 会重新计时；现有校验和只防手工改日期和回拨时钟，不防有意清目录。
 
 ---
 
@@ -135,7 +147,8 @@ java -jar target/daliwan_tool.jar
 - **导航**：设置页可隐藏不用的页面，隐藏项收在侧栏底部「更多（N）」
 - **Windows 更新**：阻止 / 恢复系统自动更新，按钮会弹 UAC；命令行等价写法 `--update-block on|off|status`
 - **还原默认值**：设置页一键把所有开关拨回初始状态
-- **配置位置**：`~/.daliwan/settings.properties`
+- **授权管理**：关于 ▸ 授权管理，查看试用剩余天数、到期日与机器码，输入注册码后即时生效；试用到期后启动和右键转换都会先要求激活
+- **配置位置**：`~/.daliwan/settings.properties`；授权状态在同目录的 `license.properties`
 - **关于**：标题栏右上角的 ⓘ，显示版本、运行时、协议与第三方组件
 
 ---
@@ -143,7 +156,7 @@ java -jar target/daliwan_tool.jar
 ## 测试与文档
 
 ```bash
-mvn test        # 545 个单元测试，core 层不引用 JavaFX，可脱离界面跑
+mvn test        # 560 个单元测试，core 层不引用 JavaFX，可脱离界面跑
 ```
 
 | 文档 | 内容 |
@@ -160,3 +173,5 @@ mvn test        # 545 个单元测试，core 层不引用 JavaFX，可脱离界�
 - 第三方组件的许可与归属见 [NOTICE](NOTICE)；主力组件是 Stirling Office Convert（MIT）、Apache PDFBox / POI / Fesod / Jackson（Apache-2.0）、ZXing（Apache-2.0）、RichTextFX（BSD-2-Clause）、JavaFX（GPL-2.0 with Classpath Exception）
 - 打包产物用 jlink 附带一份精简 OpenJDK 运行时（GPL-2.0 with Classpath Exception），目标机器无需另行安装 Java
 - 仓库里没有任何商业授权组件
+
+> 授权与许可是两件事：源码仍按 Apache-2.0 授权；「30 天试用 + 机器码注册」只作用于官方发布的二进制包，是对官方发行版的使用便利安排，不构成对源码许可的额外限制。

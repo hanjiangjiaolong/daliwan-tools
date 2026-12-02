@@ -239,6 +239,34 @@
     -fx-text-fill: -c-warning;
 }
 
+/* 授权窗口：状态行与机器码 / 注册码输入框 */
+.license-status {
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-text;
+}
+
+.license-status.ok {
+    -fx-text-fill: -c-success;
+}
+
+.license-status.warn {
+    -fx-text-fill: -c-warning;
+}
+
+.license-status.bad {
+    -fx-text-fill: -c-danger;
+}
+
+.license-code {
+    -fx-font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+    -fx-font-size: 12.5px;
+}
+
+.license-ok {
+    -fx-text-fill: -c-success;
+}
+
 .counter {
     -fx-font-size: 11px;
     -fx-text-fill: -c-text-3;

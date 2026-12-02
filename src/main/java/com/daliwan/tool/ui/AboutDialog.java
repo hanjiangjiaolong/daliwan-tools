@@ -209,6 +209,10 @@ public final class AboutDialog {
     }
 
     private Node buildFooter() {
+        Button license = new Button("授权管理");
+        license.getStyleClass().add("ghost-button");
+        license.setOnAction(event -> LicenseDialog.show(stage, false));
+
         Button copy = new Button("复制版本信息");
         copy.getStyleClass().add("ghost-button");
         copy.setOnAction(event -> copySummary(copy));
@@ -221,7 +225,7 @@ public final class AboutDialog {
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
 
-        HBox bar = new HBox(10, copy, gap, close);
+        HBox bar = new HBox(10, license, copy, gap, close);
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
     }

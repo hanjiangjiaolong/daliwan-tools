@@ -4,6 +4,7 @@ import com.daliwan.tool.core.cli.AvifCommand;
 import com.daliwan.tool.core.cli.CsvCommand;
 import com.daliwan.tool.core.cli.ImageCompressCommand;
 import com.daliwan.tool.core.cli.ImagePdfCommand;
+import com.daliwan.tool.core.cli.LicenseCommand;
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
 import com.daliwan.tool.core.cli.PdfCompressCommand;
@@ -11,6 +12,7 @@ import com.daliwan.tool.core.cli.PdfImageCommand;
 import com.daliwan.tool.core.cli.PdfLongImageCommand;
 import com.daliwan.tool.core.cli.SvgCommand;
 import com.daliwan.tool.core.cli.UpdateCommand;
+import com.daliwan.tool.ui.LicenseGate;
 
 /**
  * 独立启动类。
@@ -30,6 +32,19 @@ public final class Launcher {
     }
 
     public static void main(String[] args) {
+        // 授权命令本身不受试用期限制：试用结束后用户仍要能查机器码、完成激活
+        if (LicenseCommand.matches(args)) {
+            int exit = LicenseCommand.run(args);
+            if (exit != 0) {
+                System.exit(exit);
+            }
+            return;
+        }
+        if (needsLicense(args) && !LicenseGate.ensureActivated()) {
+            // 转换类命令行被授权拦下时要给脚本一个失败码，不能假装成功
+            System.exit(2);
+            return;
+        }
         if (PdfCommand.matches(args)) {
             PdfCommand.run(args);
             return;
@@ -74,6 +89,24 @@ public final class Launcher {
             UpdateCommand.run(args);
             return;
         }
+        // 走到这里就是开主界面：试用结束后先让用户激活，再起 JavaFX
+        if (!LicenseGate.ensureActivated()) {
+            return;
+        }
         DaliwanApplication.main(args);
+    }
+
+    /** 这些开关都会真正产出文件，必须先过授权；更新开关不在此列。 */
+    private static boolean needsLicense(String[] args) {
+        return PdfCommand.matches(args)
+                || OfficeCommand.matches(args)
+                || PdfImageCommand.matches(args)
+                || PdfLongImageCommand.matches(args)
+                || PdfCompressCommand.matches(args)
+                || ImagePdfCommand.matches(args)
+                || ImageCompressCommand.matches(args)
+                || AvifCommand.matches(args)
+                || CsvCommand.matches(args)
+                || SvgCommand.matches(args);
     }
 }
