@@ -18,7 +18,7 @@ class LicenseCodeTest {
         // 向量由 Python hashlib 独立算出：md5(md5(fp))，第一遍小写、第二遍大写
         assertEquals("F52F9E2B1670724A7E7E00FF6B9D7006",
                 LicenseCode.forMachine(MACHINE));
-        assertEquals("F52F9E2B-1670724A-7E7E00FF-6B9D7006",
+        assertEquals("F52F9E2B1670724A7E7E00FF6B9D7006",
                 LicenseCode.format(LicenseCode.forMachine(MACHINE)));
     }
 
@@ -52,9 +52,9 @@ class LicenseCodeTest {
     }
 
     @Test
-    @DisplayName("排版固定 4 组 8 位")
-    void formatsInGroups() {
-        assertEquals("01234567-89ABCDEF-01234567-89ABCDEF", LicenseCode.format(MACHINE));
+    @DisplayName("统一输出 32 位大写，不再分组")
+    void formatsAsPlainHex() {
+        assertEquals("0123456789ABCDEF0123456789ABCDEF", LicenseCode.format(MACHINE));
         assertEquals("", LicenseCode.format(null));
         // 非法输入原样返回，方便界面显示用户刚敲的内容
         assertEquals("abc", LicenseCode.format("abc"));

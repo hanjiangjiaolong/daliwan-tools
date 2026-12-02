@@ -49,7 +49,7 @@ public final class MachineFingerprint {
         return value;
     }
 
-    /** 排版后的机器码，4 组 8 位，给用户抄写用。 */
+    /** 32 位连续机器码，给用户抄写用。 */
     public static String formattedMachineCode() {
         return LicenseCode.format(machineCode());
     }

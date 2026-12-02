@@ -9,7 +9,7 @@ import java.util.Locale;
  * 注册码算法：机器码做两遍 MD5，结果就是注册码。
  *
  * <p>机器码是 32 位十六进制（见 {@link MachineFingerprint}），注册码同样 32 位十六进制，
- * 显示和输入时都按 4 组 8 位加连字符，例如 {@code F52F9E2B-1670724A-7E7E00FF-6B9D7006}。
+ * 直接显示为连续 32 位，例如 {@code F52F9E2B1670724A7E7E00FF6B9D7006}，不再分组加连字符。
  * 用户从别处复制粘贴时带不带连字符、大小写、空格都不影响校验，进校验前统一规整。
  *
  * <p>第一遍取小写十六进制、第二遍取大写：算法固定，换实现（比如给客户做的离线生成脚本）
@@ -44,20 +44,13 @@ public final class LicenseCode {
         return normalize(input);
     }
 
-    /** 把 32 位码按 4 组 8 位排版；输入不合法时原样返回。 */
+    /** 把 32 位码规整成大写连续串；输入不合法时原样返回。 */
     public static String format(String code) {
         String normalized = normalize(code);
         if (normalized == null) {
             return code == null ? "" : code.trim();
         }
-        StringBuilder formatted = new StringBuilder(CODE_LENGTH + 3);
-        for (int i = 0; i < CODE_LENGTH; i += 8) {
-            if (i > 0) {
-                formatted.append('-');
-            }
-            formatted.append(normalized, i, i + 8);
-        }
-        return formatted.toString();
+        return normalized;
     }
 
     /**

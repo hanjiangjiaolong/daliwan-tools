@@ -2,6 +2,8 @@ package com.daliwan.tool.ui;
 
 import com.daliwan.tool.core.ToolSettings;
 import com.daliwan.tool.core.doc.ImageCompressConverter;
+import com.daliwan.tool.core.license.LicenseManager;
+import com.daliwan.tool.core.license.LicenseStatus;
 import com.daliwan.tool.core.shell.AppLauncher;
 import com.daliwan.tool.core.shell.ContextMenuIntegration;
 import com.daliwan.tool.core.shell.Win11Menu;
@@ -126,6 +128,7 @@ public class MainView extends BorderPane {
     private final Label pageTitle = new Label();
     private final Label pageSubtitle = new Label();
     private final Button themeButton = new Button();
+    private final Button licenseButton = new Button("授权");
     private final Button settingsButton = new Button();
     private final Button aboutButton = new Button();
     private final Button backButton = new Button("返回");
@@ -467,6 +470,18 @@ public class MainView extends BorderPane {
             saveQuietly();
         });
 
+        // 授权管理放在主界面顶栏，不再藏进「关于」弹窗
+        licenseButton.getStyleClass().add("ghost-button");
+        licenseButton.setGraphic(Icons.boxed("rsa", 14));
+        licenseButton.setContentDisplay(javafx.scene.control.ContentDisplay.LEFT);
+        licenseButton.setGraphicTextGap(4);
+        licenseButton.setFocusTraversable(false);
+        refreshLicenseButton();
+        licenseButton.setOnAction(e -> {
+            LicenseDialog.show(UiKit.ownerWindow(this), false);
+            refreshLicenseButton();
+        });
+
         // 关于放在设置左边：两个都是「程序级」入口，放在一起比和主题按钮混着更直觉
         aboutButton.getStyleClass().add("icon-button");
         aboutButton.setGraphic(Icons.boxed("info", 16));
@@ -488,7 +503,7 @@ public class MainView extends BorderPane {
         backButton.setManaged(false);
         backButton.setOnAction(e -> finishSettings(false));
 
-        HBox actions = new HBox(6, backButton, themeButton, aboutButton, settingsButton);
+        HBox actions = new HBox(6, backButton, themeButton, licenseButton, aboutButton, settingsButton);
         actions.setAlignment(Pos.CENTER_RIGHT);
 
         HBox header = new HBox(14, text, divider, actions);
@@ -517,6 +532,21 @@ public class MainView extends BorderPane {
             case ToolSettings.THEME_LIGHT -> "主题：浅色，点击改为深色";
             default -> "主题：深色，点击恢复跟随系统";
         };
+    }
+
+    /** 授权按钮提示语：不用打开窗口也能看到试用剩几天。 */
+    private void refreshLicenseButton() {
+        LicenseStatus status = LicenseManager.system().status();
+        String tip;
+        if (status.activated()) {
+            tip = "授权管理：已激活，永久授权";
+        } else if (status.usable()) {
+            tip = "授权管理：免费试用剩余 " + status.trialDaysLeft() + " 天";
+        } else {
+            tip = "授权管理：试用已结束，点击输入注册码";
+        }
+        licenseButton.setTooltip(new Tooltip(tip));
+        licenseButton.setText(status.activated() ? "已授权" : "授权");
     }
 
     private void updateHeader(String title, String subtitle) {

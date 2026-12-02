@@ -24,7 +24,7 @@ public record LicenseStatus(String machineCode,
         return activated || trialDaysLeft > 0;
     }
 
-    /** 4 组 8 位的机器码，给用户抄写或复制。 */
+    /** 32 位连续机器码，给用户抄写或复制。 */
     public String formattedMachineCode() {
         return LicenseCode.format(machineCode);
     }

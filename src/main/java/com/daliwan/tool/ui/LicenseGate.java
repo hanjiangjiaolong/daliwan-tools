@@ -6,7 +6,7 @@ package com.daliwan.tool.ui;
  * <p>试用未结束直接放行，不打扰用户；试用结束才弹授权窗口。
  * 两个入口都用 Swing 版（{@link SwingLicenseDialog}）：
  * 主界面此时还没起 JavaFX，右键命令本来就不起 JavaFX，统一一套最省事，
- * 激活后写的是同一份授权文件，进主界面后「关于 ▸ 授权管理」能看到最新状态。
+ * 激活后写的是同一份授权文件，进主界面后顶栏「授权」能看到最新状态。
  */
 public final class LicenseGate {
 

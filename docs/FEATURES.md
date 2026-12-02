@@ -428,14 +428,14 @@
 | 界面设置 | 17 个页面里不需要的可以逐个隐藏，保存后左侧导航立即刷新；隐藏项不会被删掉，会收进侧栏底部的「更多（N）」里，点开在导航末尾展开「已隐藏」一组，随时可以再进去 |
 | 还原默认值 | 页脚「恢复默认」一键把本页开关拨回初始状态：导航项全显示、系统集成开关全关；确认用页内遮罩卡片（点外侧或 `Esc` 取消），只改界面，点「保存」才写入并走同一条路径清理注册表；主题由右上角按钮控制，不受影响 |
 | 关于 | 顶栏设置按钮旁的 ⓘ 弹窗：版本（jar 清单读取）、Java 运行时与系统、配置文件路径、开源协议（Apache-2.0）、「本地运行不联网」、第三方组件及许可（Stirling=MIT、其余 Apache-2.0 / BSD-2 等，未声明的写「宽松开源许可」）；「复制版本信息」一键复制排障信息，`Esc` 关闭；数据在 `core/AppInfo`，可单测 |
-| 授权管理 | 「关于」页脚的「授权管理」打开：显示试用剩余天数 / 到期日 / 机器码，输入注册码即时激活；试用到期后，启动、右键与命令行转换都会先过授权，`--license-status` / `--license-activate` 不受限制。注册码 = 机器码两遍 MD5（第一遍小写、第二遍大写），机器码取自 `MachineGuid` + 系统盘卷序列号；状态存 `~/.daliwan/license.properties`，含校验和与只增不减的最后使用日，防手工改日期和时钟回拨 |
+| 授权管理 | 主界面顶栏的「授权」按钮打开：显示试用剩余天数 / 到期日 / 机器码，输入注册码即时激活；试用到期后，启动、右键与命令行转换都会先过授权，`--license-status` / `--license-activate` 不受限制。注册码 = 机器码两遍 MD5（第一遍小写、第二遍大写），机器码取自 `MachineGuid` + 系统盘卷序列号；状态存 `~/.daliwan/license.properties`，含校验和与只增不减的最后使用日，防手工改日期和时钟回拨 |
 | 系统集成 | 资源管理器右键菜单，五个独立开关，**单动作平铺、多动作才收成二级**：<br>① **转 PDF / 图片工具**：15 种 Office 后缀上是「大力丸 · 转 PDF」（`.csv` 除外，归 CSV 转换组）；图片后缀上收成「大力丸 ▸」子菜单，含「图片转 PDF / 压缩图片」两项（图片可多选合成一份 `图片合集.pdf`）；<br>② **PDF 转 Office**：`.pdf` 上收成「大力丸 ▸」子菜单，展开为「转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 转长图」六项，分别产出 `.docx` / `.xlsx` / `.pptx` / `.txt` / 同名文件夹里的 PNG（一页一张）/ 一张纵向拼接的长图 PNG；<br>③ **AVIF 转图片**：`.avif` 上收成「大力丸 ▸」子菜单，展开为「转 JPG / 转 PNG」两项；<br>④ **CSV 转换**：`.csv` 上收成「大力丸 ▸」子菜单，展开为「转 Excel / 转 PDF」两项；<br>⑤ **SVG 转 ICO**：`.svg` / `.svgz` 上平铺「大力丸 · 转 ICO」一项，产出含七档尺寸的图标。<br>都只写 HKCU、可开关、程序目录搬家后启动时自动重写 |
 | Win11 一级菜单 | Win11 把传统菜单项收进「显示更多选项」，可一键换回经典菜单（HKCU 下写一个空 `InprocServer32`，重启资源管理器生效，可随时撤销）。**这是全局改动**：所有程序的右键都变成 Win10 长菜单，所以默认关闭、勾选后保存时再确认一次；不改样式时 `Shift + 右键` 也能直接调出 |
 | 单实例聚合 | 右键连续点多个文件时，用本地套接字（`127.0.0.1` 随机端口）把请求并到已开实例，不重复起进程；只借进程不改界面 |
 | 结果卡片 | 无论程序开着还是没开，都在右下角弹同一张自绘卡片：圆角 + 阴影 + 淡入，配色跟随主题，12 秒自动关闭、鼠标移入暂停 |
 | 拖放 | JSON、Base64、哈希摘要、图片信息、OCR、图片转 PDF 六页支持把文件直接拖进来；Base64 页拖入图片会自动切到图片模式 |
 | 一键复制 | 所有结果区都有复制按钮，字符串类结果自动去掉引号 |
-| 命令行 | `大力丸.exe --to-pdf "D:\a.pptx"`、`--to-docx "b.pdf"`、`--svg-to-ico "c.svg"` 可被脚本或其他程序调用；`--update-block on / off / status` 控制更新开关；`--license-status` 查机器码与授权，`--license-activate "XXXX-…"` 激活。主窗口开着时转换类也只做后台处理，不改窗口状态 |
+| 命令行 | `大力丸.exe --to-pdf "D:\a.pptx"`、`--to-docx "b.pdf"`、`--svg-to-ico "c.svg"` 可被脚本或其他程序调用；`--update-block on / off / status` 控制更新开关；`--license-status` 查机器码与授权，`--license-activate "32位注册码"` 激活。主窗口开着时转换类也只做后台处理，不改窗口状态 |
 | 后台执行 | 读盘、解析、转换、识别都在后台线程，界面不卡；连续操作会丢弃过期结果 |
 | 本地记录 | `~/.daliwan/` 下：`settings.properties`（偏好）、`license.properties`（试用与授权状态）、`instance.port`（单实例通道）、`convert.log`（转换日志）、`update-guard.log`（更新开关日志）、`dnd.log`（拖放耗时）、`theme.cache`（主题） |
 | 离线 | 不发起任何网络请求 |
@@ -459,7 +459,7 @@
 | SVG | jsvg 2.2.0（MIT，约 780 KB、零传递依赖，纯 Java + Java2D 静态渲染）——把 SVG 画进 AWT 画布；不用 Batik 是为了不拖进整套 XMLGraphics；ICO 容器与 PNG 编码都是项目自己写的（`IcoEncoder` / `PngEncoder`） |
 | 打包 | maven-shade（可执行 fat jar）→ jlink（精简运行时）→ jpackage（app-image）→ zip |
 | 协议 | **Apache-2.0**（`LICENSE` 全文 + `NOTICE` 第三方归属 + pom `<licenses>`）；仓库内无商业授权组件；AVIF 原生库的 LGPL / BSD 与 jsvg 的 MIT 全文收在 `licenses/` 随包分发 |
-| 体积 | fat jar 65.3 MB ｜ 绿色版 zip 96.4 MB（101,040,497 字节）｜ 解压后 ~116 MB（运行时 51 MB + 应用 65 MB）<br>大头：OCR 模型与动态库二十 MB、POI + fesod 十二 MB、AVIF 原生库、Java 25 运行时（GraalVM jlink，已删掉用不上的 JVMCI 编译器）<br>已做的精简：jlink 只打包 jdeps 实际需要的模块、排除 ehcache / jai-imageio、剔除 PP-OCRv3 模型、shade 只留 `META-INF/native/amd64/*.dll`；（commons-math3 曾被排除，2026-11 发现 EMF 图需要它，已加回） |
+| 体积 | fat jar 65.3 MB ｜ 绿色版 zip 96.4 MB（101,040,870 字节）｜ 解压后 ~116 MB（运行时 51 MB + 应用 65 MB）<br>大头：OCR 模型与动态库二十 MB、POI + fesod 十二 MB、AVIF 原生库、Java 25 运行时（GraalVM jlink，已删掉用不上的 JVMCI 编译器）<br>已做的精简：jlink 只打包 jdeps 实际需要的模块、排除 ehcache / jai-imageio、剔除 PP-OCRv3 模型、shade 只留 `META-INF/native/amd64/*.dll`；（commons-math3 曾被排除，2026-11 发现 EMF 图需要它，已加回） |
 | 质量 | 560 个单元测试，`core` 层不引用 JavaFX，界面切换集中在应用入口；会改系统的代码（更新开关）只测脚本与解析，不在测试里真跑 |
 
 ---

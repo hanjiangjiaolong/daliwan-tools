@@ -8,7 +8,7 @@ import com.daliwan.tool.core.license.LicenseStatus;
  *
  * <pre>
  * 大力丸.exe --license-status                     查看机器码与试用/激活状态
- * 大力丸.exe --license-activate "XXXX-XXXX-..."   用注册码激活本机
+ * 大力丸.exe --license-activate "F52F9E2B1670724A7E7E00FF6B9D7006"   用注册码激活本机
  * </pre>
  *
  * <p>这两条命令不拉起界面，也不受试用期限制：试用结束后，用户仍然可以拿到机器码、
@@ -56,7 +56,8 @@ public final class LicenseCommand {
         }
         String code = valueOf(args, ACTIVATE_FLAG);
         if (code == null) {
-            System.out.println("用法：大力丸.exe " + ACTIVATE_FLAG + " \"XXXX-XXXX-XXXX-XXXX\"");
+            System.out.println("用法：大力丸.exe " + ACTIVATE_FLAG
+                    + " \"F52F9E2B1670724A7E7E00FF6B9D7006\"");
             return 2;
         }
         LicenseManager.ActivationResult result = manager.activate(code);
@@ -96,7 +97,7 @@ public final class LicenseCommand {
         return switch (result) {
             case ACTIVATED -> "激活成功，感谢支持。";
             case ALREADY_ACTIVATED -> "本机已经激活过了。";
-            case INVALID_FORMAT -> "注册码格式不对：应为 32 位十六进制，可带连字符。";
+            case INVALID_FORMAT -> "注册码格式不对：应为 32 位十六进制。";
             case WRONG_MACHINE -> "注册码不属于这台机器，请核对机器码后重新获取。";
             case WRITE_FAILED -> "激活信息写入失败，请检查用户目录是否可写。";
         };

@@ -143,7 +143,7 @@ public final class LicenseDialog {
         Label title = new Label("输入注册码");
         title.getStyleClass().add("card-title");
 
-        codeField.setPromptText("XXXX-XXXX-XXXX-XXXX");
+        codeField.setPromptText("32 位十六进制注册码");
         codeField.getStyleClass().add("license-code");
         codeField.setOnAction(event -> activate());
         HBox.setHgrow(codeField, Priority.ALWAYS);
