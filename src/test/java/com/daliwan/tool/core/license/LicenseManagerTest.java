@@ -157,6 +157,40 @@ class LicenseManagerTest {
     }
 
     @Test
+    @DisplayName("移除授权后回到未激活，试用进度不重置")
+    void removesActivationWithoutRestartingTrial(@TempDir Path dir) {
+        Path file = dir.resolve("license.properties");
+        LicenseManager manager = new LicenseManager(file, at("2026-01-01"), MACHINE);
+        String code = LicenseCode.forMachine(MACHINE);
+        manager.activate(code);
+
+        LicenseStatus onDayTen = new LicenseManager(file, at("2026-01-10"), MACHINE).status();
+        assertEquals(21, onDayTen.trialDaysLeft());
+
+        LicenseManager dayTen = new LicenseManager(file, at("2026-01-10"), MACHINE);
+        assertEquals(LicenseManager.RemovalResult.REMOVED, dayTen.removeActivation());
+
+        LicenseStatus removed = dayTen.status();
+        assertFalse(removed.activated());
+        assertEquals(21, removed.trialDaysLeft(), "移除授权不应重新送 30 天");
+        assertFalse(removed.codeMismatch());
+
+        // 旧码仍然有效，可以再次激活
+        assertEquals(LicenseManager.ActivationResult.ACTIVATED, dayTen.activate(code));
+        assertTrue(dayTen.status().activated());
+    }
+
+    @Test
+    @DisplayName("本来没授权时移除返回「没有可移除的授权」")
+    void removeWithoutActivation(@TempDir Path dir) {
+        Path file = dir.resolve("license.properties");
+        LicenseManager manager = new LicenseManager(file, at("2026-01-01"), MACHINE);
+
+        assertEquals(LicenseManager.RemovalResult.NOT_ACTIVATED, manager.removeActivation());
+        assertFalse(Files.exists(file), "没有授权时不应凭空写出状态文件");
+    }
+
+    @Test
     @DisplayName("文件不存在、内容为空都从当天重新开始，不抛异常")
     void toleratesMissingOrEmptyFile(@TempDir Path dir) throws Exception {
         Path empty = dir.resolve("empty.properties");

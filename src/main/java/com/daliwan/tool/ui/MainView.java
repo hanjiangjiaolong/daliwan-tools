@@ -539,7 +539,7 @@ public class MainView extends BorderPane {
         LicenseStatus status = LicenseManager.system().status();
         String tip;
         if (status.activated()) {
-            tip = "授权管理：已激活，永久授权";
+            tip = "授权管理：已激活，永久授权（可移除）";
         } else if (status.usable()) {
             tip = "授权管理：免费试用剩余 " + status.trialDaysLeft() + " 天";
         } else {

@@ -7,7 +7,10 @@ import com.daliwan.tool.core.license.LicenseStatus;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
@@ -41,6 +44,7 @@ public final class LicenseDialog {
     private final Label messageLabel = new Label();
     private final TextField codeField = new TextField();
     private final Button activateButton = new Button("激活");
+    private final Button removeButton = new Button("移除授权");
 
     private LicenseDialog(Window owner, boolean required) {
         this.manager = LicenseManager.system();
@@ -172,7 +176,12 @@ public final class LicenseDialog {
         close.setCancelButton(true);
         close.setOnAction(event -> stage.close());
 
-        HBox footer = new HBox(10, note, close);
+        removeButton.getStyleClass().add("ghost-button");
+        removeButton.setOnAction(event -> removeActivation());
+        removeButton.setVisible(false);
+        removeButton.setManaged(false);
+
+        HBox footer = new HBox(10, note, removeButton, close);
         footer.setAlignment(Pos.CENTER_LEFT);
         return footer;
     }
@@ -200,6 +209,8 @@ public final class LicenseDialog {
         boolean locked = status.activated();
         codeField.setDisable(locked);
         activateButton.setDisable(locked);
+        removeButton.setVisible(locked);
+        removeButton.setManaged(locked);
         if (locked) {
             codeField.clear();
             messageLabel.setText("");
@@ -232,6 +243,36 @@ public final class LicenseDialog {
             return;
         }
         setMessage(LicenseCommand.messageOf(result), true);
+    }
+
+    private void removeActivation() {
+        if (!manager.status().activated()) {
+            refresh();
+            return;
+        }
+
+        ButtonType remove = new ButtonType("移除", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.initOwner(stage);
+        confirm.setTitle("移除授权");
+        confirm.setHeaderText("移除本机授权？");
+        confirm.setContentText("移除后本机回到未激活状态，试用期不会重置；"
+                + "旧注册码仍然有效，需要时可以重新输入。");
+        confirm.getButtonTypes().setAll(remove, cancel);
+        boolean confirmed = confirm.showAndWait().filter(button -> button == remove).isPresent();
+        if (!confirmed) {
+            return;
+        }
+
+        LicenseManager.RemovalResult result = manager.removeActivation();
+        refresh();
+        if (result == LicenseManager.RemovalResult.REMOVED) {
+            codeField.clear();
+            setMessage(LicenseCommand.messageOfRemoval(result), false);
+        } else {
+            setMessage(LicenseCommand.messageOfRemoval(result), true);
+        }
     }
 
     private void setMessage(String text, boolean error) {

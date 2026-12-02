@@ -9,6 +9,7 @@ import com.daliwan.tool.core.license.LicenseStatus;
  * <pre>
  * 大力丸.exe --license-status                     查看机器码与试用/激活状态
  * 大力丸.exe --license-activate "F52F9E2B1670724A7E7E00FF6B9D7006"   用注册码激活本机
+ * 大力丸.exe --license-remove                     移除本机授权（回到未激活状态）
  * </pre>
  *
  * <p>这两条命令不拉起界面，也不受试用期限制：试用结束后，用户仍然可以拿到机器码、
@@ -22,6 +23,9 @@ public final class LicenseCommand {
     /** 激活本机。 */
     public static final String ACTIVATE_FLAG = "--license-activate";
 
+    /** 移除本机授权。 */
+    public static final String REMOVE_FLAG = "--license-remove";
+
     private LicenseCommand() {
     }
 
@@ -31,7 +35,8 @@ public final class LicenseCommand {
             return false;
         }
         for (String argument : args) {
-            if (STATUS_FLAG.equals(argument) || ACTIVATE_FLAG.equals(argument)) {
+            if (STATUS_FLAG.equals(argument) || ACTIVATE_FLAG.equals(argument)
+                    || REMOVE_FLAG.equals(argument)) {
                 return true;
             }
         }
@@ -53,6 +58,14 @@ public final class LicenseCommand {
                 System.out.println("提示：试用记录校验失败，已按试用结束处理。");
             }
             return 0;
+        }
+        if (contains(args, REMOVE_FLAG)) {
+            LicenseManager.RemovalResult result = manager.removeActivation();
+            System.out.println(messageOfRemoval(result));
+            return switch (result) {
+                case REMOVED, NOT_ACTIVATED -> 0;
+                case WRITE_FAILED -> 1;
+            };
         }
         String code = valueOf(args, ACTIVATE_FLAG);
         if (code == null) {
@@ -100,6 +113,15 @@ public final class LicenseCommand {
             case INVALID_FORMAT -> "注册码格式不对：应为 32 位十六进制。";
             case WRONG_MACHINE -> "注册码不属于这台机器，请核对机器码后重新获取。";
             case WRITE_FAILED -> "激活信息写入失败，请检查用户目录是否可写。";
+        };
+    }
+
+    /** 移除授权结果对应的中文提示。 */
+    public static String messageOfRemoval(LicenseManager.RemovalResult result) {
+        return switch (result) {
+            case REMOVED -> "已移除本机授权，程序回到未激活状态。";
+            case NOT_ACTIVATED -> "本机当前没有可移除的授权。";
+            case WRITE_FAILED -> "授权信息写入失败，请检查用户目录是否可写。";
         };
     }
 }

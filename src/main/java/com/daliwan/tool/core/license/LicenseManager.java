@@ -173,6 +173,23 @@ public final class LicenseManager {
         return file;
     }
 
+    /**
+     * 移除本机授权：只清掉注册码，保留试用起止记录。
+     *
+     * <p>不会重置 30 天试用，也不会让旧注册码失效——注册码是按机器码算出来的，
+     * 用户随时可以再输一次。这里做的是「解绑本机」，不是「吊销授权」。
+     */
+    public RemovalResult removeActivation() {
+        Properties properties = load();
+        String existing = properties.getProperty(CODE_KEY, "");
+        if (existing.isBlank()) {
+            return RemovalResult.NOT_ACTIVATED;
+        }
+        properties.remove(CODE_KEY);
+        properties.remove(ACTIVATED_AT_KEY);
+        return save(properties) ? RemovalResult.REMOVED : RemovalResult.WRITE_FAILED;
+    }
+
     private Properties load() {
         Properties properties = new Properties();
         if (!Files.isRegularFile(file)) {
@@ -236,6 +253,16 @@ public final class LicenseManager {
         INVALID_FORMAT,
         /** 注册码不属于这台机器。 */
         WRONG_MACHINE,
+        /** 状态文件写不进去。 */
+        WRITE_FAILED
+    }
+
+    /** 移除授权的结果。 */
+    public enum RemovalResult {
+        /** 已清除本机授权。 */
+        REMOVED,
+        /** 本机本来就没有授权。 */
+        NOT_ACTIVATED,
         /** 状态文件写不进去。 */
         WRITE_FAILED
     }
