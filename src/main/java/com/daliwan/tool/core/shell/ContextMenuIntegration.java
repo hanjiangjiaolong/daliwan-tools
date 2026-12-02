@@ -5,6 +5,7 @@ import com.daliwan.tool.core.cli.CsvCommand;
 import com.daliwan.tool.core.cli.SvgCommand;
 import com.daliwan.tool.core.doc.ImageCompressConverter;
 import com.daliwan.tool.core.doc.ImageToPdfConverter;
+import com.daliwan.tool.core.doc.PdfCompressConverter;
 import com.daliwan.tool.core.doc.PdfToImageConverter;
 import com.daliwan.tool.core.doc.PdfToOfficeConverter;
 import com.daliwan.tool.core.doc.StirlingEngine;
@@ -31,8 +32,8 @@ import java.util.concurrent.TimeUnit;
  * 关掉开关时按同一个键整棵删除，不留残余。
  *
  * <p>菜单是**两级**的：不管什么文件类型，右键里只出现一个「{@value #MENU_TITLE}」入口，
- * 展开后才是具体动作——PDF 上五项（转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片），
- * AVIF 上两项（转 JPG / 转 PNG），CSV 上两项（转 Excel / 转 PDF），Office 文件上一项
+ * 展开后才是具体动作——PDF 上七项（转 Word / 转 Excel / 转 PPT / 提取文本 / 转图片 / 转长图 /
+ * 压缩 PDF），AVIF 上两项（转 JPG / 转 PNG），CSV 上两项（转 Excel / 转 PDF），Office 文件上一项
  * （转 PDF），图片文件上也一项（图片转 PDF），SVG 上一项（转 ICO）。一个类型能转的
  * 格式越多，越不该把它们平铺在右键上；只有一个动作的类型则直接平铺成
  * 「大力丸 · 转 PDF」这样的单项。
@@ -145,6 +146,10 @@ public final class ContextMenuIntegration {
     public static final MenuVerb PDF_TO_LONG_IMAGE = new MenuVerb("DaliwanPdfToLongImage", "转长图",
             PdfToImageConverter.LONG_FLAG, List.of(".pdf"));
 
+    /** PDF 压缩：重压内嵌图片，文字与矢量内容保持原样，体积压不下去时跳过不产出。 */
+    public static final MenuVerb PDF_COMPRESS = new MenuVerb("DaliwanPdfCompress", "压缩 PDF",
+            PdfCompressConverter.FLAG, List.of(".pdf"));
+
     /**
      * PDF 上挂着的全部动作，顺序即右键子菜单里的显示顺序。
      *
@@ -157,6 +162,7 @@ public final class ContextMenuIntegration {
         List<MenuVerb> pdf = new ArrayList<>(PDF_TO_OFFICE);
         pdf.add(PDF_TO_IMAGE);
         pdf.add(PDF_TO_LONG_IMAGE);
+        pdf.add(PDF_COMPRESS);
         PDF_ACTIONS = List.copyOf(pdf);
     }
 

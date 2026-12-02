@@ -108,7 +108,7 @@ final class PdfResultDialog {
 
     /** 没有图形环境时退化成控制台输出，转换本身已经完成了。 */
     private static void printToConsole(List<PdfCommand.Outcome> outcomes, String message) {
-        System.out.println(message == null ? "转 PDF 结束" : message);
+        System.out.println(message == null ? "处理结束" : message);
         for (PdfCommand.Outcome outcome : outcomes) {
             System.out.println((outcome.ok() ? "[ok] " : "[fail] ") + outcome.source()
                     + (outcome.ok() ? " -> " + outcome.target() : " : " + outcome.error()));
@@ -124,7 +124,7 @@ final class PdfResultDialog {
                 : (failed > 0 ? Severity.WARN : Severity.OK);
 
         Palette palette = Palette.current();
-        JDialog dialog = new JDialog((Frame) null, "大力丸 · 转 PDF", false);
+        JDialog dialog = new JDialog((Frame) null, "大力丸 · 处理结果", false);
         dialog.setUndecorated(true);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setAlwaysOnTop(true);
@@ -576,9 +576,9 @@ final class PdfResultDialog {
 
     /** 结果状态：决定标题、徽标与配色。 */
     private enum Severity {
-        OK("已转换为 PDF", ColorToken.SUCCESS),
-        WARN("部分文件转换失败", ColorToken.WARNING),
-        FAIL("转换未完成", ColorToken.DANGER);
+        OK("处理完成", ColorToken.SUCCESS),
+        WARN("部分文件处理失败", ColorToken.WARNING),
+        FAIL("处理未完成", ColorToken.DANGER);
 
         private final String title;
         private final ColorToken token;
@@ -601,7 +601,7 @@ final class PdfResultDialog {
                 return message;
             }
             if (outcomes.isEmpty()) {
-                return "没有收到要转换的文件";
+                return "没有收到要处理的文件";
             }
             int total = outcomes.size();
             return switch (this) {
@@ -609,7 +609,7 @@ final class PdfResultDialog {
                         ? "已保存到源文件所在目录"
                         : total + " 个文件已保存到各自源目录";
                 case WARN -> success + " 个成功 · " + failed + " 个失败";
-                case FAIL -> failed == 1 ? "1 个文件未能转换" : failed + " 个文件均未能转换";
+                case FAIL -> failed == 1 ? "1 个文件未能处理" : failed + " 个文件均未能处理";
             };
         }
     }

@@ -253,7 +253,7 @@ public class MainView extends BorderPane {
     /**
      * 一组菜单项的路径校准。
      *
-     * <p>用组内第一项的命令当作「当前路径签名」：五项命令只有开关不同，
+     * <p>用组内第一项的命令当作「当前路径签名」：七项命令只有开关不同，
      * 路径变了必然一起变，比对一条就够。
      */
     private void restoreGroup(boolean enabled, List<ContextMenuIntegration.MenuVerb> verbs,
@@ -661,10 +661,11 @@ public class MainView extends BorderPane {
                         + "」（都只有一个动作，不再套子菜单）" + win11Hint
                 : devNote;
         String officeNote = supported
-                ? "同样只写当前用户注册表；.pdf 上可转的格式多，收成一个「"
+                ? "同样只写当前用户注册表；.pdf 上可做的事多，收成一个「"
                         + ContextMenuIntegration.MENU_TITLE + "」子菜单，展开后是「"
                         + ContextMenuIntegration.submenuSummary(ContextMenuIntegration.PDF_ACTIONS)
-                        + "」五项" + win11Hint
+                        + "」七项。压缩只重压文档里的图片，文字仍可选中、可搜索"
+                        + win11Hint
                 : devNote;
 
         String avifNote = supported
@@ -699,8 +700,8 @@ public class MainView extends BorderPane {
                 "Office 文件转 PDF；图片上右键可转 PDF、压缩图片",
                 settings.shellPdfMenu(), supported, pdfNote));
         options.add(new SettingsPane.Option(SHELL_OFFICE_OPTION, "系统集成",
-                "右键菜单：PDF 转 Office",
-                "在 PDF 上点右键，转成 Word / Excel / PPT，或把文字提出来",
+                "右键菜单：PDF 工具",
+                "在 PDF 上点右键，转成 Word / Excel / PPT / 图片 / 长图，或压缩体积",
                 settings.shellOfficeMenu(), supported, officeNote));
         options.add(new SettingsPane.Option(SHELL_AVIF_OPTION, "系统集成",
                 "右键菜单：AVIF 转图片",
@@ -733,13 +734,13 @@ public class MainView extends BorderPane {
             levels.add(new SettingsPane.Choice(level.name().toLowerCase(java.util.Locale.ROOT),
                     level.label()));
         }
-        return List.of(new SettingsPane.ChoiceOption(IMAGE_LEVEL_OPTION, "图片压缩",
-                "压缩强度",
-                "右键「压缩图片」时用这一档。文档、截图先量化成索引色再压（文字比 JPEG 更锐利），"
-                        + "照片按质量重编码",
+        return List.of(new SettingsPane.ChoiceOption(IMAGE_LEVEL_OPTION, "压缩强度",
+                "图片 / PDF 压缩强度",
+                "右键「压缩图片」「压缩 PDF」时都用这一档。PDF 只重压内嵌图片、文字与矢量内容不动；"
+                        + "图片里文档、截图先量化成索引色再压（文字比 JPEG 更锐利），照片按质量重编码",
                 settings.imageCompressLevel(), levels, "normal",
-                "高质量：几乎看不出差别；标准：体积约为原来的四分之一；"
-                        + "小体积：照片会缩到长边 2560、颜色更少，细节明显有损失"));
+                "高质量：几乎看不出差别；标准：体积明显变小；"
+                        + "小体积：照片会缩到长边 2560、PDF 内图片缩到长边 1200，细节有明显损失"));
     }
 
     /** 设置页结束：保存则写配置并重建导航，随后回到进入前的页面。 */

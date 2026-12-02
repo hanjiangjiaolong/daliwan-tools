@@ -6,6 +6,7 @@ import com.daliwan.tool.core.cli.ImageCompressCommand;
 import com.daliwan.tool.core.cli.ImagePdfCommand;
 import com.daliwan.tool.core.cli.OfficeCommand;
 import com.daliwan.tool.core.cli.PdfCommand;
+import com.daliwan.tool.core.cli.PdfCompressCommand;
 import com.daliwan.tool.core.cli.PdfImageCommand;
 import com.daliwan.tool.core.cli.PdfLongImageCommand;
 import com.daliwan.tool.core.cli.SvgCommand;
@@ -43,6 +44,10 @@ public final class Launcher {
         }
         if (PdfLongImageCommand.matches(args)) {
             PdfLongImageCommand.run(args);
+            return;
+        }
+        if (PdfCompressCommand.matches(args)) {
+            PdfCompressCommand.run(args);
             return;
         }
         if (ImagePdfCommand.matches(args)) {

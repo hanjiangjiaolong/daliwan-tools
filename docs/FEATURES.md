@@ -36,12 +36,13 @@
 | 8 | PDF | 纯文本 `.txt` | 「大力丸 ▸」→ 提取文本 | `--to-txt` |
 | 9 | PDF | PNG（一页一张） | 「大力丸 ▸」→ 转图片 | `--to-image` |
 | 10 | PDF | PNG（所有页纵向拼成一张长图） | 「大力丸 ▸」→ 转长图 | `--to-long-image` |
-| 11 | AVIF `.avif` | JPG `.jpg`（透明铺白底） | 「大力丸 ▸」→ 转 JPG | `--avif-to-jpg` |
-| 12 | AVIF `.avif` | PNG `.png`（保留 alpha） | 「大力丸 ▸」→ 转 PNG | `--avif-to-png` |
-| 13 | CSV `.csv` | Excel `.xlsx`（自动认 UTF-8 / GBK） | 「大力丸 ▸」→ 转 Excel | `--csv-to-xlsx` |
-| 14 | CSV `.csv` | PDF（自绘表格，不走 Excel 兼容渲染） | 「大力丸 ▸」→ 转 PDF | `--csv-to-pdf` |
-| 15 | SVG `.svg` `.svgz` | ICO（一份内含七档尺寸） | 「大力丸 · 转 ICO」（平铺一项） | `--svg-to-ico` |
-| 16 | 图片 `.png` `.jpg` `.jpeg` `.bmp` `.tif` `.tiff` | 压缩后的 JPG / PNG（不透明转 JPEG，带透明保 PNG） | 「大力丸 ▸」→ 压缩图片 | `--compress-image` |
+| 11 | PDF | 更小的 PDF（重压内嵌图片，文字与矢量内容保持原样） | 「大力丸 ▸」→ 压缩 PDF | `--compress-pdf` |
+| 12 | AVIF `.avif` | JPG `.jpg`（透明铺白底） | 「大力丸 ▸」→ 转 JPG | `--avif-to-jpg` |
+| 13 | AVIF `.avif` | PNG `.png`（保留 alpha） | 「大力丸 ▸」→ 转 PNG | `--avif-to-png` |
+| 14 | CSV `.csv` | Excel `.xlsx`（自动认 UTF-8 / GBK） | 「大力丸 ▸」→ 转 Excel | `--csv-to-xlsx` |
+| 15 | CSV `.csv` | PDF（自绘表格，不走 Excel 兼容渲染） | 「大力丸 ▸」→ 转 PDF | `--csv-to-pdf` |
+| 16 | SVG `.svg` `.svgz` | ICO（一份内含七档尺寸） | 「大力丸 · 转 ICO」（平铺一项） | `--svg-to-ico` |
+| 17 | 图片 `.png` `.jpg` `.jpeg` `.bmp` `.tif` `.tiff` | 压缩后的 JPG / PNG（不透明转 JPEG，带透明保 PNG） | 「大力丸 ▸」→ 压缩图片 | `--compress-image` |
 
 产出格式共 8 种：`PDF` `DOCX` `XLSX` `PPTX` `TXT` `PNG` `JPG` `ICO`。
 所有结果写在源文件同目录，**同名自动加序号，绝不覆盖**；多选文件会排队逐个转，转完弹一张结果卡片。
@@ -268,7 +269,7 @@
 | 功能点 | 说明 |
 | --- | --- |
 | Word 系 | `doc` `docx` `rtf` `odt` → Stirling（`wps` 不在上游支持范围，已移除） |
-| Excel 系 | `xls` `xlsx` `xlsm` `xlsb` `ods` → Stirling（`.csv` 归 14.4 那一组，有自己的开关） |
+| Excel 系 | `xls` `xlsx` `xlsm` `xlsb` `ods` → Stirling（`.csv` 归 14.5 那一组，有自己的开关） |
 | PPT 系 | `ppt` `pptx` `pptm` `pps` `ppsx` `odp` → Stirling |
 | 批量 | 多选文件 → 后台排队逐个转，转完一张卡片列出「✓ 输出文件名 / ✗ 失败原因」 |
 | 输出规则 | 输出到源文件所在目录，同名文件不覆盖（自动加序号） |
@@ -304,7 +305,23 @@
 
 > 同一入口还有**「转长图」**（`--to-long-image`）：所有页纵向拼成 PNG，页数多时**自动切成多张**（`合同-长图-1.png`、`-2.png`…；只放得下一张时就是 `合同-长图.png`）。页宽不一致时按最大宽度居中、两侧留白。默认 120 DPI；采用**逐行流式写盘**，内存只占一页，页数再多也不会 OOM。单张按「总高度 60000 像素」分段，常见的看图软件和浏览器都能打开——实测 250 页 A4 切成 6 张（993×59010）、约 20 秒。
 
-### 14.3 AVIF 转 JPG / PNG（右键菜单）
+### 14.3 PDF 压缩（右键菜单）
+
+> 同样**没有界面页**：`.pdf` 上右键「大力丸 ▸」里的「压缩 PDF」，命令行开关 `--compress-pdf`，档位与图片压缩共用设置页里的「压缩强度」（也可用 `--pdf-level high|normal|small` 临时覆盖）。
+
+| 项 | 说明 |
+| --- | --- |
+| 入口 | PDF 右键子菜单「压缩 PDF」（与转 Word / Excel / PPT 同一入口） |
+| 做法 | 逐页找出内嵌图片（含嵌套表单 XObject 里的），超过档位上限的先等比缩小、再重编码成 JPEG；文字、矢量线条、可选中可搜索的特性都不动，页数与页面尺寸也不变 |
+| 档位 | 高质量：长边 2400 / JPEG 0.86；标准：长边 1600 / 0.75；小体积：长边 1200 / 0.62 |
+| 跳过 | 带透明遮罩（`/SMask`、`/Mask`）的图不碰（缩放后遮罩对不上会出黑块）；小于 48 像素的图标、本来就很小的图也不重压 |
+| 色彩 | 图片统一转成 RGB JPEG；带 ICC 的印刷稿可能有轻微色偏，需要严格色彩还原时请用「转图片」另行处理 |
+| 压不动 | 纯文字 / 矢量 PDF，或压完反而更大：不写输出文件，结果卡片里提示「已跳过」，原文件完好 |
+| 加密 PDF | 需要打开密码的提示先解除密码；只设了权限密码（能直接打开、限制打印/复制）的会去掉加密后正常压缩，输出不再受原有限制 |
+| 输出 | 同目录 `合同.pdf → 合同-压缩.pdf`；重名自动加 `(1)`，绝不覆盖 |
+| 引擎 | Apache PDFBox 直接替换图片 XObject；解码失败的单张图跳过，不影响整份文件 |
+
+### 14.4 AVIF 转 JPG / PNG（右键菜单）
 
 > 同样**没有界面页**：`.avif` 上右键「大力丸 ▸」里的「转 JPG / 转 PNG」，命令行开关 `--avif-to-jpg` / `--avif-to-png`。
 
@@ -317,7 +334,7 @@
 | 动图 | AVIF 也支持多帧，这里只取第一帧 —— 和 GIF 转 PDF 同一个取舍 |
 | 解码 | JDK 的 ImageIO 不认 AVIF（AV1 编码，纯 Java 没有解码器），内置 `avif-imageio-native-reader`（libavif + libdav1d 的 JNI 包装）；原生库随包分发，不需要用户另装东西，首次转换多花约半秒做加载 |
 
-### 14.4 CSV 转 Excel / PDF（右键菜单）
+### 14.5 CSV 转 Excel / PDF（右键菜单）
 
 > 同样**没有界面页**：`.csv` 上右键「大力丸 ▸」里的「转 Excel / 转 PDF」，命令行开关 `--csv-to-xlsx` / `--csv-to-pdf`。
 
@@ -331,7 +348,7 @@
 | 字体 | 微软雅黑子集内嵌进 PDF，换台机器打开不会变方框；找不到雅黑退黑体、宋体 |
 | 输出 | 同目录同名：`名单.csv → 名单.xlsx` / `名单.pdf`；重名自动加 `(1)`，绝不覆盖 |
 
-### 14.5 SVG 转 ICO（右键菜单）
+### 14.6 SVG 转 ICO（右键菜单）
 
 > 同样**没有界面页**：`.svg` / `.svgz` 上平铺一项「大力丸 · 转 ICO」，命令行开关 `--svg-to-ico`。
 > 一份 ICO 里已经打包了全部尺寸，用户不需要选，所以只有一个动作、不必收二级菜单。
