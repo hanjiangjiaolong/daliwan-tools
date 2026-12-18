@@ -119,7 +119,7 @@ if exist "dist" rmdir /s /q "dist"
     --main-jar daliwan_tool.jar --main-class com.daliwan.tool.Launcher ^
     --runtime-image target\runtime ^
     --icon src\windows\assets\icon.ico ^
-    --java-options "-Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED -XX:-UseJVMCICompiler"
+    --java-options "-Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED -XX:+UnlockExperimentalVMOptions -XX:-UseJVMCICompiler"
 if errorlevel 1 goto fail
 REM ---------- 3.1 随包分发许可证 ----------
 REM Apache-2.0 要求附带 LICENSE 与 NOTICE；AVIF 解码库是 LGPL-3.0，还要带上
