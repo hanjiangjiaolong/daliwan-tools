@@ -24,10 +24,10 @@ import javafx.stage.Window;
 /**
  * 授权窗口：展示机器码、试用剩余天数，输入注册码激活。
  *
- * <p>有两种用法：
+ * <p>两种打开时机，行为一致——只提示、不拦截，随时可关：
  * <ul>
- *   <li>启动时试用已结束：{@code required = true}，不激活就退出程序；</li>
- *   <li>「关于」里主动打开：{@code required = false}，随时可关，激活成功后状态即时刷新。</li>
+ *   <li>启动时试用已结束：自动弹出一次，关闭后照常使用全部功能；</li>
+ *   <li>顶栏「授权」按钮主动打开：随时查看状态，激活成功后状态即时刷新。</li>
  * </ul>
  *
  * <p>窗口没有独立样式表：有主窗口时沿用它的主题，启动早期还没有主窗口时
@@ -37,7 +37,6 @@ public final class LicenseDialog {
 
     private final Stage stage = new Stage();
     private final LicenseManager manager;
-    private final boolean required;
 
     private final Label statusLabel = new Label();
     private final Label detailLabel = new Label();
@@ -46,9 +45,8 @@ public final class LicenseDialog {
     private final Button activateButton = new Button("激活");
     private final Button removeButton = new Button("移除授权");
 
-    private LicenseDialog(Window owner, boolean required) {
+    private LicenseDialog(Window owner) {
         this.manager = LicenseManager.system();
-        this.required = required;
 
         VBox root = new VBox(12,
                 buildHeader(),
@@ -66,7 +64,7 @@ public final class LicenseDialog {
             ThemeManager.install(scene, ToolSettings.load().theme());
         }
         scene.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ESCAPE && !required) {
+            if (event.getCode() == KeyCode.ESCAPE) {
                 stage.close();
             }
         });
@@ -83,16 +81,12 @@ public final class LicenseDialog {
     }
 
     /**
-     * 打开授权窗口并等待关闭。
+     * 打开授权窗口并等待关闭；关闭后不影响任何功能。
      *
-     * @param owner    父窗口，可为 {@code null}（启动早期）
-     * @param required true 表示试用结束后的强制激活
-     * @return 关闭时是否已处于可用状态（已激活或试用未结束）
+     * @param owner 父窗口，可为 {@code null}（启动早期）
      */
-    public static boolean show(Window owner, boolean required) {
-        LicenseDialog dialog = new LicenseDialog(owner, required);
-        dialog.stage.showAndWait();
-        return LicenseManager.system().status().usable();
+    public static void show(Window owner) {
+        new LicenseDialog(owner).stage.showAndWait();
     }
 
     // ---------------------------------------------------------------- 布局
@@ -167,12 +161,12 @@ public final class LicenseDialog {
     }
 
     private HBox buildFooter() {
-        Label note = new Label("免费试用 " + LicenseManager.TRIAL_DAYS + " 天，试用期内功能不受限制");
+        Label note = new Label("免费试用 " + LicenseManager.TRIAL_DAYS + " 天，到期只作提示、不影响任何功能");
         note.getStyleClass().add("hint");
         HBox.setHgrow(note, Priority.ALWAYS);
 
-        Button close = new Button(required ? "退出" : "关闭");
-        close.getStyleClass().add(required ? "ghost-button" : "primary-button");
+        Button close = new Button("关闭");
+        close.getStyleClass().add("primary-button");
         close.setCancelButton(true);
         close.setOnAction(event -> stage.close());
 
@@ -202,8 +196,8 @@ public final class LicenseDialog {
         } else {
             statusLabel.getStyleClass().setAll("license-status", "bad");
             detailLabel.setText(status.tampered()
-                    ? "试用记录校验失败，已按试用结束处理；输入正确注册码即可继续使用。"
-                    : "试用已结束。把机器码发给作者获取注册码后，在上方输入即可继续使用。");
+                    ? "试用记录校验失败，已按试用结束处理；不影响继续使用，输入正确注册码即可转为正式授权。"
+                    : "试用已结束，不影响继续使用；把机器码发给作者获取注册码，在上方输入即可转为正式授权。");
         }
 
         boolean locked = status.activated();
@@ -235,11 +229,7 @@ public final class LicenseDialog {
                 || result == LicenseManager.ActivationResult.ALREADY_ACTIVATED) {
             refresh();
             setMessage(LicenseCommand.messageOf(result), false);
-            if (required) {
-                stage.close();
-            } else {
-                codeField.clear();
-            }
+            codeField.clear();
             return;
         }
         setMessage(LicenseCommand.messageOf(result), true);

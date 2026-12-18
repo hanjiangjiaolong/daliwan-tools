@@ -69,9 +69,6 @@ public class DaliwanApplication extends Application {
     private double normalWidth;
     private double normalHeight;
 
-    /** 授权窗是否已弹出，避免连点多个文件时叠出多个窗口。 */
-    private volatile boolean licenseDialogOpen;
-
     @Override
     public void start(Stage stage) {
         this.stage = stage;
@@ -155,16 +152,14 @@ public class DaliwanApplication extends Application {
                 }
                 stop();
                 root.selectFirst();
+                // 放到下一个事件循环再弹：AnimationTimer.handle 处在渲染脉冲里，
+                // 直接 showAndWait 会被 JavaFX 拒绝
+                Platform.runLater(DaliwanApplication.this::promptExpiredTrial);
             }
         }.start();
         // 窗口开着时，右键请求并到这个实例，但只在后台转：不切页、不前置、不抢焦点，
-        // 结果照旧用独立卡片，和程序没开时看到的一模一样
+        // 结果照旧用独立卡片，和程序没开时看到的一模一样；授权到期也不拦
         bridge = InstanceBridge.start(request -> {
-            // 试用在窗口开着时到期：先让用户激活，本次请求不执行
-            if (!LicenseManager.system().status().usable()) {
-                showLicenseDialog();
-                return;
-            }
             if (PdfCommand.FLAG.equals(request.flag())) {
                 PdfCommand.convertAsync(request.files());
             } else if (PdfToImageConverter.FLAG.equals(request.flag())) {
@@ -230,20 +225,13 @@ public class DaliwanApplication extends Application {
     }
 
     /**
-     * 在主窗口上弹授权窗；同一时间只留一个，激活或关闭后放开。
+     * 试用已结束且未激活时，打开主界面后提示一次；用户可直接关闭继续使用，
+     * 不阻断任何功能。
      */
-    private void showLicenseDialog() {
-        if (licenseDialogOpen) {
-            return;
+    private void promptExpiredTrial() {
+        if (!LicenseManager.system().status().usable()) {
+            LicenseDialog.show(stage);
         }
-        licenseDialogOpen = true;
-        Platform.runLater(() -> {
-            try {
-                LicenseDialog.show(stage, false);
-            } finally {
-                licenseDialogOpen = false;
-            }
-        });
     }
 
     /**

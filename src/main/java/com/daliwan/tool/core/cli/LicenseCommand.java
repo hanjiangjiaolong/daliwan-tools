@@ -12,8 +12,8 @@ import com.daliwan.tool.core.license.LicenseStatus;
  * 大力丸.exe --license-remove                     移除本机授权（回到未激活状态）
  * </pre>
  *
- * <p>这两条命令不拉起界面，也不受试用期限制：试用结束后，用户仍然可以拿到机器码、
- * 完成激活。右键转换本身是受限制的（见 {@code Launcher}）。
+ * <p>这三条命令不拉起界面，只查状态或写授权文件。授权到期不会限制任何功能，
+ * 只在打开主界面时弹一次提示，因此这些命令在任何状态下都可用。
  */
 public final class LicenseCommand {
 

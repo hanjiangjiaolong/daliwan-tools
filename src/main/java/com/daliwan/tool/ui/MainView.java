@@ -478,7 +478,7 @@ public class MainView extends BorderPane {
         licenseButton.setFocusTraversable(false);
         refreshLicenseButton();
         licenseButton.setOnAction(e -> {
-            LicenseDialog.show(UiKit.ownerWindow(this), false);
+            LicenseDialog.show(UiKit.ownerWindow(this));
             refreshLicenseButton();
         });
 
