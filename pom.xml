@@ -264,6 +264,10 @@
                 <version>0.0.8</version>
                 <configuration>
                     <mainClass>${main.class}</mainClass>
+                    <!-- Java 25 起 JNI 默认要显式声明原生访问，否则 JavaFX / OCR / AVIF 加载原生库时告警 -->
+                    <options>
+                        <option>--enable-native-access=ALL-UNNAMED</option>
+                    </options>
                 </configuration>
             </plugin>
 

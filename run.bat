@@ -24,7 +24,7 @@ if not defined MVN (
 
 where java >nul 2>nul
 if errorlevel 1 (
-    echo [错误] 未找到 java，请先安装 JDK 21 并加入 PATH。
+    echo [错误] 未找到 java，请先安装 JDK 25 并加入 PATH。
     pause
     exit /b 1
 )
